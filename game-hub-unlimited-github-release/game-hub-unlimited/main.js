@@ -11,6 +11,9 @@ const MAX_ZIP_ENTRIES = 5000;
 const MAX_UNPACKED_BYTES = 300 * 1024 * 1024;
 function modsDirectory() { return path.join(app.getPath('userData'), 'mods'); }
 function deploymentFile() { return path.join(app.getPath('userData'), 'mod-deployments.json'); }
+function gameFoldersFile() { return path.join(app.getPath('userData'), 'game-folders.json'); }
+async function readGameFolders() { try { const data = JSON.parse(await fs.readFile(gameFoldersFile(), 'utf8')); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}; } catch { return {}; } }
+async function saveGameFolder(appId, folder) { if (!/^\\d+$/.test(String(appId || ''))) return; const folders = await readGameFolders(); folders[String(appId)] = folder; await fs.writeFile(gameFoldersFile(), JSON.stringify(folders, null, 2), 'utf8'); }
 function disabledDirectory(id) { return path.join(app.getPath('userData'), 'disabled-mods', id); }
 async function readDeployments() { try { const data = JSON.parse(await fs.readFile(deploymentFile(), 'utf8')); return Array.isArray(data) ? data : []; } catch { return []; } }
 async function writeDeployments(items) { await fs.writeFile(deploymentFile(), JSON.stringify(items, null, 2), 'utf8'); }
@@ -113,20 +116,37 @@ app.whenReady().then(() => {
     const archivePath = path.join(modsDirectory(), name);
     await fs.access(archivePath);
     let gameFolder = null;
+    let folderSource = '';
     if (appId) {
       const detected = await findSteamGame(appId);
-      if (detected.found) gameFolder = detected.folder;
+      if (detected.found) { gameFolder = detected.folder; folderSource = 'Steam'; }
+      if (!gameFolder) {
+        const savedFolders = await readGameFolders();
+        const saved = savedFolders[String(appId)];
+        if (saved) {
+          try {
+            const stat = await fs.stat(saved);
+            if (stat.isDirectory()) { gameFolder = path.resolve(saved); folderSource = 'cartella salvata'; }
+          } catch {}
+        }
+      }
     }
     if (!gameFolder) {
-      const choice = await dialog.showOpenDialog({ title: 'Scegli la cartella del gioco', properties: ['openDirectory'] });
+      const choice = await dialog.showOpenDialog({
+        title: 'Seleziona la cartella del gioco (verrà ricordata)',
+        buttonLabel: 'Usa questa cartella',
+        properties: ['openDirectory', 'createDirectory']
+      });
       if (choice.canceled || !choice.filePaths[0]) return { canceled: true };
       gameFolder = path.resolve(choice.filePaths[0]);
+      await saveGameFolder(appId, gameFolder);
+      folderSource = 'selezionata e salvata';
     }
     const confirm = await dialog.showMessageBox({
       type: 'warning', buttons: ['Annulla', 'Installa'], defaultId: 0, cancelId: 0,
       title: 'Conferma installazione mod',
-      message: 'Installare questa mod nella cartella selezionata?',
-      detail: 'Destinazione: ' + gameFolder + '\\nI file esistenti non verranno sovrascritti. Installa solo mod da fonti affidabili e verifica che siano compatibili con il gioco.'
+      message: 'Installare questa mod nella cartella del gioco?',
+      detail: 'Destinazione (' + folderSource + '): ' + gameFolder + '\\nI file esistenti non verranno sovrascritti. La cartella scelta viene ricordata per le prossime mod di questo gioco. Installa solo mod da fonti affidabili e verifica che siano compatibili.'
     });
     if (confirm.response !== 1) return { canceled: true };
     const zip = new AdmZip(archivePath);
