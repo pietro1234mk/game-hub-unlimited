@@ -75,8 +75,44 @@
   function showGame(name) { pickedGame = name; $('cheatPickedTitle').textContent = 'Cheat · ' + name; $('cheatCatalogue').hidden = false; $('cheatShowButton').click(); }
   $('cheatPickerSearch').addEventListener('click', searchPicker);
   $('cheatPicker').addEventListener('keydown', e => { if (e.key === 'Enter') searchPicker(); });
+  const legoHarryCodes = {
+    'Years 1–4': [
+      ['Bacchette carota','AUC8EH'],['Stud personaggi','H27KGC'],['Rilevatore gettoni personaggio','HA79V8'],['Natale','T7PVVN'],['Travestimento','4DMK2R'],['Cuori extra','J9U6Z9'],['Salvataggio cadute','ZEX7MV'],['Scavo rapido','Z9BFAD'],['Magia rapida','FA3GQA'],['Rilevatore mattoncini dorati','84QNQN'],['Rilevatore stemmi Hogwarts','TTMC6D'],['Pista di ghiaccio','F88VUW'],['Invincibilità','QQWC6B'],['Rilevatore mattoncini rossi','7AD7HE'],['Rigenera cuori','89ML2W'],['Punteggio x2','74YKR7'],['Punteggio x4','J3WHNK'],['Punteggio x6','XK9ANE'],['Punteggio x8','HUFV2H'],['Punteggio x10','H8X69Y'],['Sagome','HZBVX7'],['Mandragola canterina','BMEU6X'],['Magnete stud','67FKWZ'],['Salta filmati','N0CUT5']
+    ],
+    'Years 5–7': [
+      ['Bacchette carota','AUC8EH'],['Stud personaggi','H27KGC'],['Rilevatore gettoni personaggio','HA79V8'],['Natale','T7PVVN'],['Raccogli stud fantasma','2FLY6B'],['Cuori extra','J9U6Z9'],['Salvataggio cadute','ZEX7MV'],['Scavo rapido','N6E8JF'],['Rilevatore mattoncini dorati','84QNQN'],['Rilevatore stemmi Hogwarts','TTMC6D'],['Rilevatore mattoncini rossi','7AD7HE'],['Invincibilità','QQWC6B'],['Super forza','BMEU6X'],['Punteggio x2','74YKR7'],['Punteggio x4','UWCQHB'],['Punteggio x6','XK9ANE'],['Punteggio x8','HUFV2H'],['Punteggio x10','H8X69Y'],['Magnete stud','2L2U6K'],['Salta filmati','N0CUT5']
+    ]
+  };
   $('cheatShowButton').addEventListener('click', () => {
     const root = $('cheatCards'); root.replaceChildren();
+    if (/lego\\s*harry\\s*potter/i.test(pickedGame) && /collection/i.test(pickedGame)) {
+      Object.entries(legoHarryCodes).forEach(([edition, codes]) => {
+        const section = document.createElement('article'); section.className = 'card';
+        const heading = document.createElement('h3'); heading.textContent = edition;
+        const how = document.createElement('p'); how.className = 'small';
+        how.textContent = edition === 'Years 1–4'
+          ? 'Come inserirli: vai a Diagon Alley → Wiseacre’s Wizarding Supplies → piano superiore → interagisci con il tabellone/codici.'
+          : 'Come inserirli: metti in pausa → Extras → Enter Code. Dopo averli sbloccati, attiva gli extra dal menu Extras.';
+        section.append(heading, how);
+        codes.forEach(([label, code]) => {
+          const line = document.createElement('div'); line.className = 'row';
+          line.style.justifyContent = 'space-between'; line.style.alignItems = 'center';
+          const name = document.createElement('span'); name.textContent = label;
+          const value = document.createElement('code'); value.textContent = code;
+          const copy = document.createElement('button'); copy.className = 'install-button'; copy.textContent = 'COPIA';
+          copy.addEventListener('click', async () => {
+            try { await navigator.clipboard.writeText(code); copy.textContent = 'COPIATO'; }
+            catch { copy.textContent = code; }
+          });
+          line.append(name, value, copy); section.append(line);
+        });
+        root.append(section);
+      });
+      const note = document.createElement('p'); note.className = 'small';
+      note.textContent = 'Questi sono codici inseriti dal gioco: GAME HUB li mostra e li copia, ma non li attiva automaticamente. Alcuni codici possono variare in base alla versione.';
+      root.append(note);
+      return;
+    }
     standardCheats.forEach(([name, description]) => {
       const card = document.createElement('article'); card.className = 'card';
       const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Supporto da verificare';
