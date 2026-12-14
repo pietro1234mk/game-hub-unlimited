@@ -17,7 +17,7 @@
     '<article class="card"><span class="tag">Scripting</span><h3>Lua Tools</h3><p>Documentazione ufficiale Lua. Questa sezione non esegue script scaricati da fonti sconosciute.</p><a class="source-link" href="https://www.lua.org/manual/5.4/" target="_blank" rel="noopener noreferrer">Manuale Lua</a></article>' +
     '<article class="card"><span class="tag">Riparazione</span><h3>Fix Game</h3><p>Steam → Libreria → clic destro sul gioco → Proprietà → File installati → Verifica integrità dei file.</p><a class="source-link" href="https://help.steampowered.com/" target="_blank" rel="noopener noreferrer">Guida Steam</a></article>' +
     '<article class="card"><span class="tag">Compatibilità</span><h3>OnlineFix</h3><p>Non integriamo patch che aggirano DRM, licenze o protezioni multiplayer. Usa versioni ufficiali e servizi autorizzati.</p><span class="small">Non disponibile nell’app.</span></article></div>';
-  $('steamtools').replaceWith(panel);
+  document.querySelector('main').append(panel);
   tab.addEventListener('click', () => switchTab('steamtools'));
   $('steamDetect').addEventListener('click', async () => {
     const id = $('steamAppId').value.trim(), status = $('steamDetectStatus');
