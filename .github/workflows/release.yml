@@ -1,5 +1,9 @@
 name: Crea Release GAME HUB UNLIMITED
 
+concurrency:
+  group: game-hub-release-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
