@@ -85,7 +85,8 @@
   };
   $('cheatShowButton').addEventListener('click', () => {
     const root = $('cheatCards'); root.replaceChildren();
-    if (/lego\s*harry\s*potter/i.test(pickedGame) && /collection/i.test(pickedGame)) {
+    const gameKey = pickedGame.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z]/g, '');
+    if (gameKey.includes('lego') && gameKey.includes('harry') && gameKey.includes('pot') && gameKey.includes('col')) {
       Object.entries(legoHarryCodes).forEach(([edition, codes]) => {
         const section = document.createElement('article'); section.className = 'card';
         const heading = document.createElement('h3'); heading.textContent = edition;
