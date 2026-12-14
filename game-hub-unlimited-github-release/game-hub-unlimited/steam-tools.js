@@ -71,6 +71,68 @@
     '<div class="row"><input id="cheatPicker" class="search" placeholder="Cerca un gioco (es. Minecraft, Batman Arkham Asylum)…" autocomplete="off"><button id="cheatPickerSearch" class="primary">CERCA GIOCO</button></div>' +
     '<div id="cheatPickerResults" class="grid"></div><div id="cheatCatalogue" hidden><div class="detail-head"><h2 id="cheatPickedTitle">Cheat</h2><button id="cheatShowButton" class="install-button">CHEAT</button></div><div id="cheatCards" class="grid"></div></div>';
   cheatsPanel.prepend(searchArea);
+  // CHEAT ENGINE HUB: gestore locale di profili e compatibilità dichiarata.
+  // I toggle modificano solo il profilo salvato: non intervengono sulla memoria del gioco.
+  const profileHub = document.createElement('section');
+  profileHub.className = 'cheat-intro';
+  profileHub.id = 'cheatEngineHub';
+  profileHub.innerHTML = '<h2>⚙️ CHEAT ENGINE HUB</h2><p class="small">Crea e salva un profilo per ogni gioco. I pulsanti attivano/disattivano le opzioni NEL PROFILO, non nel gioco. L’attivazione in gioco è disponibile solo tramite codici, menu o integrazioni native verificate.</p>' +
+    '<div class="row"><input id="profileGameName" class="search" placeholder="Nome gioco per il profilo"><button id="profileCreate" class="primary">CREA PROFILO</button></div>' +
+    '<div id="profileStatus" class="notice">Nessun profilo selezionato.</div><div id="profileOptions" class="grid"></div>';
+  searchArea.append(profileHub);
+  const profileOptions = [
+    'God Mode','Noclip','Vita infinita','One-Shot Kill','Soldi infiniti',
+    'Gemme infinite','Tempo infinito','Risorse illimitate','Sblocca armi','Sblocca tutto'
+  ];
+  const profileStoreKey = 'ghu-cheat-profiles-v1';
+  let activeProfileGame = '';
+  function readProfiles() {
+    try { return JSON.parse(localStorage.getItem(profileStoreKey) || '{}'); }
+    catch { return {}; }
+  }
+  function writeProfiles(profiles) {
+    try { localStorage.setItem(profileStoreKey, JSON.stringify(profiles)); return true; }
+    catch { return false; }
+  }
+  function renderProfile() {
+    const root = document.getElementById('profileOptions');
+    const status = document.getElementById('profileStatus');
+    root.replaceChildren();
+    if (!activeProfileGame) { status.textContent = 'Scrivi il nome del gioco e premi CREA PROFILO.'; return; }
+    const profiles = readProfiles();
+    const profile = profiles[activeProfileGame] || { options: {}, updatedAt: null };
+    status.textContent = 'Profilo salvato: ' + activeProfileGame + ' · ' + (profile.updatedAt ? 'modificato ' + new Date(profile.updatedAt).toLocaleString() : 'nuovo profilo');
+    profileOptions.forEach(option => {
+      const card = document.createElement('article'); card.className = 'card';
+      const label = document.createElement('label'); label.style.display = 'flex'; label.style.gap = '10px'; label.style.alignItems = 'center';
+      const input = document.createElement('input'); input.type = 'checkbox'; input.checked = !!profile.options[option];
+      const text = document.createElement('span'); text.textContent = option + ' · ' + (input.checked ? 'NEL PROFILO: ON' : 'NEL PROFILO: OFF');
+      input.addEventListener('change', () => {
+        const latest = readProfiles();
+        const current = latest[activeProfileGame] || { options: {} };
+        current.options = current.options || {};
+        current.options[option] = input.checked;
+        current.updatedAt = new Date().toISOString();
+        latest[activeProfileGame] = current;
+        const saved = writeProfiles(latest);
+        text.textContent = option + ' · ' + (input.checked ? 'NEL PROFILO: ON' : 'NEL PROFILO: OFF');
+        status.textContent = saved ? 'Profilo salvato. Queste opzioni sono configurazioni, non trucchi attivi nel gioco.' : 'Impossibile salvare il profilo in questo ambiente.';
+      });
+      label.append(input, text); card.append(label); root.append(card);
+    });
+  }
+  document.getElementById('profileCreate').addEventListener('click', () => {
+    const name = document.getElementById('profileGameName').value.trim();
+    if (!name) { document.getElementById('profileStatus').textContent = 'Inserisci il nome del gioco.'; return; }
+    activeProfileGame = name;
+    const profiles = readProfiles();
+    if (!profiles[name]) profiles[name] = { options: {}, updatedAt: new Date().toISOString() };
+    writeProfiles(profiles);
+    renderProfile();
+  });
+  document.getElementById('profileGameName').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('profileCreate').click();
+  });
   const standardCheats = [
     ['God Mode','Invincibilità totale. Nessun danno ricevuto da nemici, trappole o cadute.'],
     ['Noclip / Attraversa Muri','Passa attraverso muri, pavimenti e oggetti solidi.'],
