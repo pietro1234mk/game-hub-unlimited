@@ -1,0 +1,74 @@
+name: Crea Release GAME HUB UNLIMITED
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Compila ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Windows
+            os: windows-latest
+            script: dist:win
+            artifact: Game-Hub-Unlimited-Windows
+            files: release/*.exe
+          - platform: macOS
+            os: macos-latest
+            script: dist:mac
+            artifact: Game-Hub-Unlimited-macOS
+            files: release/*.dmg
+          - platform: Linux
+            os: ubuntu-latest
+            script: dist:linux
+            artifact: Game-Hub-Unlimited-Linux
+            files: release/*.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Scarica il progetto
+        uses: actions/checkout@v4
+      - name: Installa Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installa dipendenze
+        working-directory: game-hub-unlimited-github-release/game-hub-unlimited
+        run: npm install
+      - name: Compila l'app
+        working-directory: game-hub-unlimited-github-release/game-hub-unlimited
+        run: npm run ${{ matrix.script }}
+      - name: Carica i file compilati
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: game-hub-unlimited-github-release/game-hub-unlimited/${{ matrix.files }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Pubblica la Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica tutti i programmi
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Game-Hub-Unlimited-*
+          path: release
+          merge-multiple: true
+      - name: Pubblica su GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          draft: false
+          prerelease: false
