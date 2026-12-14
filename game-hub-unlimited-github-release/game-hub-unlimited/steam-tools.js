@@ -67,7 +67,7 @@
 
   const cheatsPanel = $('cheats');
   const searchArea = document.createElement('div'); searchArea.className = 'cheat-intro';
-  searchArea.innerHTML = '<strong>🎯 CHEAT FINDER</strong><p class="small">Cerca un gioco e premi CHEAT: ogni categoria può cercare codici, comandi o mod compatibili con quel titolo. Non esiste un’attivazione universale valida per tutti i giochi.</p>' +
+  searchArea.innerHTML = '<strong>🎯 CHEAT FINDER</strong><p class="small">Cerca un gioco: GAME HUB usa integrazioni specifiche quando esistono (codici e comandi nativi) e segnala chiaramente quando una categoria richiede una soluzione esterna. Non esiste un trucco universale valido per ogni gioco.</p>' +
     '<div class="row"><input id="cheatPicker" class="search" placeholder="Cerca un gioco (es. Minecraft, Batman Arkham Asylum)…" autocomplete="off"><button id="cheatPickerSearch" class="primary">CERCA GIOCO</button></div>' +
     '<div id="cheatPickerResults" class="grid"></div><div id="cheatCatalogue" hidden><div class="detail-head"><h2 id="cheatPickedTitle">Cheat</h2><button id="cheatShowButton" class="install-button">CHEAT</button></div><div id="cheatCards" class="grid"></div></div>';
   cheatsPanel.prepend(searchArea);
@@ -149,13 +149,44 @@
       root.append(note);
       return;
     }
+    // Integrazione nativa verificabile: comandi Minecraft in mondi single-player
+    // dove i trucchi sono abilitati. Non modifica memoria/processi e non opera sui server.
+    if (gameKey.includes('minecraft')) {
+      const minecraftCommands = [
+        ['God Mode / Vita','/effect give @s resistance infinite 255 true','Effetto di resistenza nel mondo locale.'],
+        ['Vita e fame','/effect give @s regeneration infinite 2 true','Rigenerazione nel mondo locale.'],
+        ['Modalità creativa','/gamemode creative','Modalità creativa nel mondo locale.'],
+        ['Risorse illimitate','/give @s diamond 64','Esempio: assegna 64 diamanti. Cambia l’oggetto a piacere.'],
+        ['Tempo infinito / giorno','/time set day','Imposta il giorno; non blocca il timer di ogni modalità.'],
+        ['Meteo','/weather clear','Rimuove la pioggia nel mondo locale.'],
+        ['Volo','/effect give @s slow_falling infinite 1 true','Aiuta a evitare danni da caduta; non abilita il volo in sopravvivenza.']
+      ];
+      minecraftCommands.forEach(([label, command, description]) => {
+        const card = document.createElement('article'); card.className = 'card';
+        const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'COMANDO NATIVO · MINECRAFT';
+        const h = document.createElement('h3'); h.textContent = label;
+        const p = document.createElement('p'); p.textContent = description;
+        const code = document.createElement('code'); code.textContent = command;
+        code.style.display = 'block'; code.style.overflowWrap = 'anywhere'; code.style.margin = '10px 0';
+        const b = document.createElement('button'); b.className = 'install-button'; b.textContent = 'COPIA COMANDO';
+        b.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(command); b.textContent = 'COPIATO'; }
+          catch { b.textContent = 'SELEZIONA IL COMANDO'; }
+        });
+        card.append(tag, h, p, code, b); root.append(card);
+      });
+      const note = document.createElement('p'); note.className = 'small';
+      note.textContent = 'Questi comandi funzionano solo in un mondo in cui i trucchi sono abilitati e dove hai i permessi. Sono comandi del gioco: GAME HUB li copia, non li esegue al posto tuo.';
+      root.append(note);
+      return;
+    }
     standardCheats.forEach(([name, description]) => {
       const card = document.createElement('article'); card.className = 'card';
-      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Ricerca compatibilità';
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'NON INTEGRATO · RICERCA';
       const h = document.createElement('h3'); h.textContent = name;
       const p = document.createElement('p'); p.textContent = description;
       const note = document.createElement('p'); note.className = 'small'; note.textContent = 'Gioco: ' + pickedGame + '. Cerca codici, comandi o mod per questa funzione. Il risultato dipende dalla versione e dalla modalità offline/single-player.';
-      const b = document.createElement('button'); b.className = 'install-button'; b.textContent = 'TROVA SOLUZIONE';
+      const b = document.createElement('button'); b.className = 'install-button'; b.textContent = 'CERCA SOLUZIONE';
       b.addEventListener('click', () => {
         const query = pickedGame + ' ' + name + ' cheat code command single player offline';
         window.open('https://www.google.com/search?q=' + encodeURIComponent(query), '_blank', 'noopener');
