@@ -85,7 +85,7 @@
   };
   $('cheatShowButton').addEventListener('click', () => {
     const root = $('cheatCards'); root.replaceChildren();
-    if (/lego\\s*harry\\s*potter/i.test(pickedGame) && /collection/i.test(pickedGame)) {
+    if (/lego\s*harry\s*potter/i.test(pickedGame) && /collection/i.test(pickedGame)) {
       Object.entries(legoHarryCodes).forEach(([edition, codes]) => {
         const section = document.createElement('article'); section.className = 'card';
         const heading = document.createElement('h3'); heading.textContent = edition;
