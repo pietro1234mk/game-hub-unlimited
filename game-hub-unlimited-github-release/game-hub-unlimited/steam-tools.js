@@ -67,7 +67,7 @@
 
   const cheatsPanel = $('cheats');
   const searchArea = document.createElement('div'); searchArea.className = 'cheat-intro';
-  searchArea.innerHTML = '<strong>🎯 CHEAT FINDER</strong><p class="small">Cerca un gioco e premi CHEAT per vedere le categorie disponibili. La disponibilità dipende da gioco, versione e modalità offline/single-player.</p>' +
+  searchArea.innerHTML = '<strong>🎯 CHEAT FINDER</strong><p class="small">Cerca un gioco e premi CHEAT: ogni categoria può cercare codici, comandi o mod compatibili con quel titolo. Non esiste un’attivazione universale valida per tutti i giochi.</p>' +
     '<div class="row"><input id="cheatPicker" class="search" placeholder="Cerca un gioco (es. Minecraft, Batman Arkham Asylum)…" autocomplete="off"><button id="cheatPickerSearch" class="primary">CERCA GIOCO</button></div>' +
     '<div id="cheatPickerResults" class="grid"></div><div id="cheatCatalogue" hidden><div class="detail-head"><h2 id="cheatPickedTitle">Cheat</h2><button id="cheatShowButton" class="install-button">CHEAT</button></div><div id="cheatCards" class="grid"></div></div>';
   cheatsPanel.prepend(searchArea);
@@ -151,16 +151,20 @@
     }
     standardCheats.forEach(([name, description]) => {
       const card = document.createElement('article'); card.className = 'card';
-      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Supporto da verificare';
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Ricerca compatibilità';
       const h = document.createElement('h3'); h.textContent = name;
       const p = document.createElement('p'); p.textContent = description;
-      const note = document.createElement('p'); note.className = 'small'; note.textContent = 'Gioco: ' + pickedGame + '. Nessuna integrazione verificata disponibile per questo trucco.';
-      const b = document.createElement('button'); b.className = 'install-button'; b.textContent = 'NON DISPONIBILE'; b.disabled = true;
+      const note = document.createElement('p'); note.className = 'small'; note.textContent = 'Gioco: ' + pickedGame + '. Cerca codici, comandi o mod per questa funzione. Il risultato dipende dalla versione e dalla modalità offline/single-player.';
+      const b = document.createElement('button'); b.className = 'install-button'; b.textContent = 'TROVA SOLUZIONE';
+      b.addEventListener('click', () => {
+        const query = pickedGame + ' ' + name + ' cheat code command single player offline';
+        window.open('https://www.google.com/search?q=' + encodeURIComponent(query), '_blank', 'noopener');
+      });
       card.append(tag,h,p,note,b); root.append(card);
     });
     const extra = document.createElement('article'); extra.className = 'card';
     const h = document.createElement('h3'); h.textContent = '＋ Aggiungi / cerca altri cheat';
-    const p = document.createElement('p'); p.textContent = 'Apri ricerche mirate per guide e codici single-player. Controlla fonte e compatibilità.';
+    const p = document.createElement('p'); p.textContent = 'Cerca altre soluzioni specifiche per questo gioco. Verifica sempre fonte, versione e compatibilità prima di usare una mod.';
     const a = document.createElement('a'); a.className = 'source-link'; a.href = 'https://www.google.com/search?q=' + encodeURIComponent(pickedGame + ' single player cheat codes'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'CERCA ALTRI CHEAT';
     extra.append(h,p,a); root.append(extra);
   });
