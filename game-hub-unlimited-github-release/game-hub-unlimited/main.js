@@ -24,15 +24,15 @@ function steamRoots() {
   return [...new Set(candidates.map(p => path.resolve(p)))];
 }
 async function findSteamGame(appId) {
-  if (!/^\\d+$/.test(String(appId || ''))) throw new Error('ID Steam non valido.');
+  if (!/^\d+$/.test(String(appId || ''))) throw new Error('ID Steam non valido.');
   const roots = steamRoots();
   const libraries = new Set(roots);
   for (const root of roots) {
     const vdf = path.join(root, 'steamapps', 'libraryfolders.vdf');
     try {
       const content = await fs.readFile(vdf, 'utf8');
-      for (const match of content.matchAll(/"path"\\s+"((?:\\\\.|[^"])*)"/g)) {
-        const library = match[1].replace(/\\\\\\\\/g, path.sep).replace(/\\\\/g, path.sep);
+      for (const match of content.matchAll(/"path"\s+"((?:\\.|[^"])*)"/g)) {
+        const library = match[1].replace(/\\\\/g, path.sep).replace(/\\/g, path.sep);
         if (path.isAbsolute(library)) libraries.add(path.resolve(library));
       }
     } catch {}
@@ -41,7 +41,7 @@ async function findSteamGame(appId) {
     const manifest = path.join(library, 'steamapps', 'appmanifest_' + appId + '.acf');
     try {
       const content = await fs.readFile(manifest, 'utf8');
-      const match = content.match(/"installdir"\\s+"([^"]+)"/i);
+      const match = content.match(/"installdir"\s+"([^"]+)"/i);
       if (!match) continue;
       const folder = path.resolve(library, 'steamapps', 'common', match[1]);
       const stat = await fs.stat(folder);
