@@ -3,8 +3,13 @@ name: Crea Release GAME HUB UNLIMITED
 on:
   push:
     tags:
-      - "v*"
+      - "*"
   workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Tag della Release da aggiornare (es. 1.0.0.0)"
+        required: true
+        default: "1.0.0.0"
 
 permissions:
   contents: write
@@ -19,17 +24,14 @@ jobs:
           - platform: Windows
             os: windows-latest
             script: dist:win
-            artifact: Game-Hub-Unlimited-Windows
             files: release/*.exe
           - platform: macOS
             os: macos-latest
             script: dist:mac
-            artifact: Game-Hub-Unlimited-macOS
             files: release/*.dmg
           - platform: Linux
             os: ubuntu-latest
             script: dist:linux
-            artifact: Game-Hub-Unlimited-Linux
             files: release/*.AppImage
     runs-on: ${{ matrix.os }}
     steps:
@@ -45,18 +47,18 @@ jobs:
       - name: Compila l'app
         working-directory: game-hub-unlimited-github-release/game-hub-unlimited
         run: npm run ${{ matrix.script }}
-      - name: Carica i file compilati
+      - name: Carica il programma compilato
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: Game-Hub-Unlimited-${{ matrix.platform }}
           path: game-hub-unlimited-github-release/game-hub-unlimited/${{ matrix.files }}
           if-no-files-found: error
           retention-days: 7
 
   release:
-    name: Pubblica la Release
+    name: Pubblica tutti e tre i programmi nella stessa Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Scarica tutti i programmi
@@ -65,9 +67,10 @@ jobs:
           pattern: Game-Hub-Unlimited-*
           path: release
           merge-multiple: true
-      - name: Pubblica su GitHub Releases
+      - name: Pubblica i tre file su GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.inputs.tag_name || github.ref_name }}
           files: release/*
           generate_release_notes: true
           draft: false
