@@ -14,47 +14,43 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.platform }}
-    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: Windows
             os: windows-latest
-            command: npm run dist:win
-            artifact: "*.exe"
+            script: dist:win
+            artifact: Game-Hub-Unlimited-Windows
+            files: release/*.exe
           - platform: macOS
             os: macos-latest
-            command: npm run dist:mac
-            artifact: "*.dmg
-              *.zip"
+            script: dist:mac
+            artifact: Game-Hub-Unlimited-macOS
+            files: release/*.dmg
           - platform: Linux
             os: ubuntu-latest
-            command: npm run dist:linux
-            artifact: "*.AppImage
-              *.deb"
-
+            script: dist:linux
+            artifact: Game-Hub-Unlimited-Linux
+            files: release/*.AppImage
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Scarica il progetto
         uses: actions/checkout@v4
-
       - name: Installa Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
       - name: Installa dipendenze
         working-directory: game-hub-unlimited-github-release/game-hub-unlimited
         run: npm install
-
-      - name: Crea il programma
+      - name: Compila l'app
         working-directory: game-hub-unlimited-github-release/game-hub-unlimited
-        run: ${{ matrix.command }}
-
-      - name: Carica i file creati
+        run: npm run ${{ matrix.script }}
+      - name: Carica il programma
         uses: actions/upload-artifact@v4
         with:
-          name: Game-Hub-Unlimited-${{ matrix.platform }}
-          path: game-hub-unlimited-github-release/game-hub-unlimited/release/${{ matrix.artifact }}
+          name: ${{ matrix.artifact }}
+          path: game-hub-unlimited-github-release/game-hub-unlimited/${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
