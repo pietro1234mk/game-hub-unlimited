@@ -135,17 +135,29 @@
           line.style.justifyContent = 'space-between'; line.style.alignItems = 'center';
           const name = document.createElement('span'); name.textContent = label;
           const value = document.createElement('code'); value.textContent = code;
-          const copy = document.createElement('button'); copy.className = 'install-button'; copy.textContent = 'COPIA';
+          const controls = document.createElement('div'); controls.className = 'row';
+          controls.style.gap = '6px'; controls.style.flexWrap = 'wrap';
+          const copy = document.createElement('button'); copy.className = 'install-button'; copy.textContent = 'COPIA CODICE';
           copy.addEventListener('click', async () => {
             try { await navigator.clipboard.writeText(code); copy.textContent = 'COPIATO'; }
             catch { copy.textContent = code; }
           });
-          line.append(name, value, copy); section.append(line);
+          const toggle = document.createElement('button'); toggle.className = 'install-button'; toggle.textContent = 'ACCENDI';
+          toggle.setAttribute('aria-pressed', 'false');
+          const state = document.createElement('span'); state.className = 'small'; state.textContent = 'SPENTO';
+          toggle.addEventListener('click', () => {
+            const enabled = toggle.getAttribute('aria-pressed') !== 'true';
+            toggle.setAttribute('aria-pressed', String(enabled));
+            toggle.textContent = enabled ? 'SPEGNI' : 'ACCENDI';
+            state.textContent = enabled ? 'SEGNATO ATTIVO' : 'SPENTO';
+          });
+          controls.append(copy, toggle, state);
+          line.append(name, value, controls); section.append(line);
         });
         root.append(section);
       });
       const note = document.createElement('p'); note.className = 'small';
-      note.textContent = 'Questi sono codici inseriti dal gioco: GAME HUB li mostra e li copia, ma non li attiva automaticamente. Alcuni codici possono variare in base alla versione.';
+      note.textContent = 'ACCENDI/SPEGNI cambia solo il promemoria di stato in GAME HUB: non può attivare il potere dentro LEGO Harry Potter. Prima inserisci il codice nel gioco; poi attiva o disattiva l’Extra dal menu Extras. Alcuni codici possono variare in base alla versione.';
       root.append(note);
       return;
     }
