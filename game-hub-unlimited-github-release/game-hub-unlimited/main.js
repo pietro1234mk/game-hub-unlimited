@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const os = require('os');
 const fs = require('fs/promises');
 const AdmZip = require('adm-zip');
 
@@ -12,6 +13,42 @@ async function ensureModsDirectory() { await fs.mkdir(modsDirectory(), { recursi
 function safeModName(name) {
   const base = path.basename(String(name || 'mod')).replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 100);
   return base || 'mod';
+}
+function steamRoots() {
+  const home = os.homedir();
+  const candidates = process.platform === 'win32'
+    ? [path.join(process.env['PROGRAMFILES(X86)'] || 'C:\\Program Files (x86)', 'Steam'), path.join(process.env.PROGRAMFILES || 'C:\\Program Files', 'Steam'), 'C:\\Steam']
+    : process.platform === 'darwin'
+      ? [path.join(home, 'Library/Application Support/Steam')]
+      : [path.join(home, '.steam/steam'), path.join(home, '.local/share/Steam'), '/usr/share/steam'];
+  return [...new Set(candidates.map(p => path.resolve(p)))];
+}
+async function findSteamGame(appId) {
+  if (!/^\\d+$/.test(String(appId || ''))) throw new Error('ID Steam non valido.');
+  const roots = steamRoots();
+  const libraries = new Set(roots);
+  for (const root of roots) {
+    const vdf = path.join(root, 'steamapps', 'libraryfolders.vdf');
+    try {
+      const content = await fs.readFile(vdf, 'utf8');
+      for (const match of content.matchAll(/"path"\\s+"((?:\\\\.|[^"])*)"/g)) {
+        const library = match[1].replace(/\\\\\\\\/g, path.sep).replace(/\\\\/g, path.sep);
+        if (path.isAbsolute(library)) libraries.add(path.resolve(library));
+      }
+    } catch {}
+  }
+  for (const library of libraries) {
+    const manifest = path.join(library, 'steamapps', 'appmanifest_' + appId + '.acf');
+    try {
+      const content = await fs.readFile(manifest, 'utf8');
+      const match = content.match(/"installdir"\\s+"([^"]+)"/i);
+      if (!match) continue;
+      const folder = path.resolve(library, 'steamapps', 'common', match[1]);
+      const stat = await fs.stat(folder);
+      if (stat.isDirectory()) return { found: true, folder, appId: String(appId) };
+    } catch {}
+  }
+  return { found: false, folder: null, appId: String(appId) };
 }
 function createWindow() {
   const win = new BrowserWindow({
@@ -59,20 +96,28 @@ app.whenReady().then(() => {
     await fs.rm(path.join(modsDirectory(), name), { force: true });
     return true;
   });
-  ipcMain.handle('install-mod', async (_event, name) => {
+  ipcMain.handle('find-steam-game', async (_event, appId) => findSteamGame(appId));
+  ipcMain.handle('install-mod', async (_event, name, appId) => {
     if (typeof name !== 'string' || path.basename(name) !== name || path.extname(name).toLowerCase() !== '.zip') {
       throw new Error('Per l’installazione automatica è supportato solo ZIP.');
     }
     const archivePath = path.join(modsDirectory(), name);
     await fs.access(archivePath);
-    const choice = await dialog.showOpenDialog({ title: 'Scegli la cartella del gioco', properties: ['openDirectory'] });
-    if (choice.canceled || !choice.filePaths[0]) return { canceled: true };
-    const gameFolder = path.resolve(choice.filePaths[0]);
+    let gameFolder = null;
+    if (appId) {
+      const detected = await findSteamGame(appId);
+      if (detected.found) gameFolder = detected.folder;
+    }
+    if (!gameFolder) {
+      const choice = await dialog.showOpenDialog({ title: 'Scegli la cartella del gioco', properties: ['openDirectory'] });
+      if (choice.canceled || !choice.filePaths[0]) return { canceled: true };
+      gameFolder = path.resolve(choice.filePaths[0]);
+    }
     const confirm = await dialog.showMessageBox({
       type: 'warning', buttons: ['Annulla', 'Installa'], defaultId: 0, cancelId: 0,
       title: 'Conferma installazione mod',
       message: 'Installare questa mod nella cartella selezionata?',
-      detail: 'I file esistenti non verranno sovrascritti. Installa solo mod da fonti affidabili e verifica che siano compatibili con il gioco.'
+      detail: 'Destinazione: ' + gameFolder + '\\nI file esistenti non verranno sovrascritti. Installa solo mod da fonti affidabili e verifica che siano compatibili con il gioco.'
     });
     if (confirm.response !== 1) return { canceled: true };
     const zip = new AdmZip(archivePath);
