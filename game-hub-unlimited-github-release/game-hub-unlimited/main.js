@@ -6,7 +6,7 @@ const AdmZip = require('adm-zip');
 const MOD_EXTENSIONS = new Set(['.zip', '.7z', '.rar']);
 const MAX_MOD_BYTES = 500 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 5000;
-const MAX_UNPACKED_BYTES = 1024 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 300 * 1024 * 1024;
 function modsDirectory() { return path.join(app.getPath('userData'), 'mods'); }
 async function ensureModsDirectory() { await fs.mkdir(modsDirectory(), { recursive: true }); }
 function safeModName(name) {
@@ -94,7 +94,22 @@ app.whenReady().then(() => {
       planned.push({ entry, destination, directory: false });
     }
     const files = planned.filter(x => !x.directory);
+    async function rejectSymlinkParents(destination) {
+      let current = gameFolder;
+      const relative = path.relative(gameFolder, path.dirname(destination));
+      for (const part of relative.split(path.sep).filter(Boolean)) {
+        current = path.join(current, part);
+        try {
+          const stat = await fs.lstat(current);
+          if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('Installazione interrotta: la destinazione contiene un collegamento o un percorso non sicuro.');
+        } catch (err) {
+          if (err.code !== 'ENOENT') throw err;
+          break;
+        }
+      }
+    }
     for (const item of files) {
+      await rejectSymlinkParents(item.destination);
       try { await fs.access(item.destination); throw new Error('Installazione interrotta: esiste già un file chiamato ' + path.basename(item.destination) + '. Nessun file è stato sovrascritto.'); }
       catch (err) { if (err.code !== 'ENOENT') throw err; }
     }
