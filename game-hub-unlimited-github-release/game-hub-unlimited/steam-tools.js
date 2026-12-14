@@ -1,0 +1,95 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const tab = document.createElement('button');
+  tab.dataset.tab = 'steamtools'; tab.textContent = '🛠️ Steam Tools';
+  document.querySelector('.tabs').insertBefore(tab, document.querySelector('[data-tab="favs"]'));
+  const panel = document.createElement('section');
+  panel.id = 'steamtools'; panel.className = 'panel'; panel.hidden = true;
+  panel.innerHTML = '<h2>🛠️ Steam Tools</h2><p class="small">Strumenti per trovare la cartella dei giochi Steam, aprire le funzioni ufficiali e controllare i file di gioco.</p>' +
+    '<div class="row"><input id="steamAppId" class="search" placeholder="ID Steam del gioco (es. 620)" inputmode="numeric"><button id="steamDetect" class="primary">RILEVA GIOCO</button></div>' +
+    '<div id="steamDetectStatus" class="notice">Inserisci l’AppID Steam. Il rilevamento legge le librerie Steam locali; non modifica i file.</div>' +
+    '<div class="grid">' +
+    '<article class="card"><span class="tag">Steam ufficiale</span><h3>Download e aggiornamenti</h3><p>Apri la pagina ufficiale del client Steam.</p><a class="source-link" href="https://store.steampowered.com/about/" target="_blank" rel="noopener noreferrer">Apri Steam</a></article>' +
+    '<article class="card"><span class="tag">Steam ufficiale</span><h3>Workshop</h3><p>Cerca mod e contenuti creati dalla community Steam.</p><a id="steamWorkshop" class="source-link" href="https://steamcommunity.com/workshop/" target="_blank" rel="noopener noreferrer">Apri Workshop</a></article>' +
+    '<article class="card"><span class="tag">Gestione libreria</span><h3>Cartelle Steam</h3><p>Gestisci le cartelle di archiviazione dalle impostazioni del client.</p><a class="source-link" href="https://help.steampowered.com/" target="_blank" rel="noopener noreferrer">Assistenza Steam</a></article></div>' +
+    '<h2>🧰 Altri strumenti</h2><div class="grid">' +
+    '<article class="card"><span class="tag">Mod manager</span><h3>Vortex Tools</h3><p>Gestore di mod di Nexus Mods. Scarica Vortex solo dal sito ufficiale e controlla i requisiti del gioco.</p><a class="source-link" href="https://www.nexusmods.com/about/vortex/" target="_blank" rel="noopener noreferrer">Sito ufficiale Vortex</a></article>' +
+    '<article class="card"><span class="tag">Scripting</span><h3>Lua Tools</h3><p>Documentazione ufficiale Lua. Questa sezione non esegue script scaricati da fonti sconosciute.</p><a class="source-link" href="https://www.lua.org/manual/5.4/" target="_blank" rel="noopener noreferrer">Manuale Lua</a></article>' +
+    '<article class="card"><span class="tag">Riparazione</span><h3>Fix Game</h3><p>Steam → Libreria → clic destro sul gioco → Proprietà → File installati → Verifica integrità dei file.</p><a class="source-link" href="https://help.steampowered.com/" target="_blank" rel="noopener noreferrer">Guida Steam</a></article>' +
+    '<article class="card"><span class="tag">Compatibilità</span><h3>OnlineFix</h3><p>Non integriamo patch che aggirano DRM, licenze o protezioni multiplayer. Usa versioni ufficiali e servizi autorizzati.</p><span class="small">Non disponibile nell’app.</span></article></div>';
+  $('steamtools').replaceWith(panel);
+  tab.addEventListener('click', () => switchTab('steamtools'));
+  $('steamDetect').addEventListener('click', async () => {
+    const id = $('steamAppId').value.trim(), status = $('steamDetectStatus');
+    if (!/^\d+$/.test(id)) { status.textContent = 'Inserisci un AppID Steam numerico valido.'; return; }
+    if (!window.gameHub?.findSteamGame) { status.textContent = 'Rilevamento locale disponibile nella versione desktop.'; return; }
+    status.textContent = 'Controllo le librerie Steam…';
+    try { const result = await window.gameHub.findSteamGame(id); status.textContent = result.found ? 'Gioco trovato! Cartella: ' + result.folder : 'Gioco non trovato nelle librerie Steam rilevate. Controlla AppID e libreria.'; }
+    catch (e) { status.textContent = 'Rilevamento non riuscito: ' + (e.message || 'errore'); }
+  });
+  $('steamAppId').addEventListener('keydown', e => { if (e.key === 'Enter') $('steamDetect').click(); });
+  $('steamWorkshop').addEventListener('click', e => { const id = $('steamAppId').value.trim(); if (/^\d+$/.test(id)) e.currentTarget.href = 'https://steamcommunity.com/app/' + encodeURIComponent(id) + '/workshop/'; });
+
+  const cheatsPanel = $('cheats');
+  const searchArea = document.createElement('div'); searchArea.className = 'cheat-intro';
+  searchArea.innerHTML = '<strong>🎯 CHEAT FINDER</strong><p class="small">Cerca un gioco e premi CHEAT per vedere le categorie disponibili. La disponibilità dipende da gioco, versione e modalità offline/single-player.</p>' +
+    '<div class="row"><input id="cheatPicker" class="search" placeholder="Cerca un gioco (es. Minecraft, Batman Arkham Asylum)…" autocomplete="off"><button id="cheatPickerSearch" class="primary">CERCA GIOCO</button></div>' +
+    '<div id="cheatPickerResults" class="grid"></div><div id="cheatCatalogue" hidden><div class="detail-head"><h2 id="cheatPickedTitle">Cheat</h2><button id="cheatShowButton" class="install-button">CHEAT</button></div><div id="cheatCards" class="grid"></div></div>';
+  cheatsPanel.prepend(searchArea);
+  const standardCheats = [
+    ['God Mode','Invincibilità totale. Nessun danno ricevuto da nemici, trappole o cadute.'],
+    ['Noclip / Attraversa Muri','Passa attraverso muri, pavimenti e oggetti solidi.'],
+    ['Vita Infinita','HP sempre al massimo, dove il gioco supporta il comando.'],
+    ['One-Shot Kill','Sconfiggi i nemici con un solo colpo, se previsto dal gioco.'],
+    ['Soldi Infiniti','Modifica la valuta di gioco nelle modalità supportate.'],
+    ['Gemme Infinite','Aumenta le gemme o le risorse premium solo nei giochi offline supportati.'],
+    ['Tempo Infinito','Ferma o modifica il timer nelle modalità compatibili.'],
+    ['Risorse Illimitate','Munizioni, mana, energia o stamina illimitate, se supportate.'],
+    ['Auto-Detect Valuta','Ricerca guide e metodi documentati; nessuna scansione della memoria del processo.'],
+    ['Sblocca Armi','Sblocca armi tramite codici o opzioni ufficiali del gioco, se disponibili.'],
+    ['Sblocca Tutto','Sblocca contenuti tramite opzioni ufficiali o mod compatibili.'],
+    ['Mod Gratis','Mostra mod gratuite con fonte verificabile; non rimuove contenuti a pagamento.']
+  ];
+  let pickedGame = '';
+  async function searchPicker() {
+    const q = $('cheatPicker').value.trim(), root = $('cheatPickerResults');
+    root.replaceChildren(); $('cheatCatalogue').hidden = true;
+    if (!q) { root.textContent = 'Scrivi il nome del gioco.'; return; }
+    const card = document.createElement('article'); card.className = 'card';
+    const title = document.createElement('h3'); title.textContent = q;
+    const desc = document.createElement('p'); desc.textContent = 'Seleziona questo gioco per aprire il catalogo dei cheat.';
+    const choose = document.createElement('button'); choose.className = 'primary'; choose.textContent = 'SELEZIONA GIOCO';
+    choose.onclick = () => showGame(q);
+    card.append(title, desc, choose); root.append(card);
+    try {
+      const response = await fetch('https://store.steampowered.com/api/storesearch/?term=' + encodeURIComponent(q) + '&l=italian&cc=it');
+      if (response.ok) { const data = await response.json(); (data.items || []).slice(0,5).forEach(item => {
+        const c = document.createElement('article'); c.className = 'card';
+        const h = document.createElement('h3'); h.textContent = item.name;
+        const p = document.createElement('p'); p.textContent = 'Risultato del catalogo Steam.';
+        const b = document.createElement('button'); b.className = 'primary'; b.textContent = 'SELEZIONA'; b.onclick = () => showGame(item.name);
+        c.append(h,p,b); root.append(c);
+      }); }
+    } catch {}
+  }
+  function showGame(name) { pickedGame = name; $('cheatPickedTitle').textContent = 'Cheat · ' + name; $('cheatCatalogue').hidden = false; $('cheatShowButton').click(); }
+  $('cheatPickerSearch').addEventListener('click', searchPicker);
+  $('cheatPicker').addEventListener('keydown', e => { if (e.key === 'Enter') searchPicker(); });
+  $('cheatShowButton').addEventListener('click', () => {
+    const root = $('cheatCards'); root.replaceChildren();
+    standardCheats.forEach(([name, description]) => {
+      const card = document.createElement('article'); card.className = 'card';
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Supporto da verificare';
+      const h = document.createElement('h3'); h.textContent = name;
+      const p = document.createElement('p'); p.textContent = description;
+      const note = document.createElement('p'); note.className = 'small'; note.textContent = 'Gioco: ' + pickedGame + '. Nessuna integrazione verificata disponibile per questo trucco.';
+      const b = document.createElement('button'); b.className = 'install-button'; b.textContent = 'NON DISPONIBILE'; b.disabled = true;
+      card.append(tag,h,p,note,b); root.append(card);
+    });
+    const extra = document.createElement('article'); extra.className = 'card';
+    const h = document.createElement('h3'); h.textContent = '＋ Aggiungi / cerca altri cheat';
+    const p = document.createElement('p'); p.textContent = 'Apri ricerche mirate per guide e codici single-player. Controlla fonte e compatibilità.';
+    const a = document.createElement('a'); a.className = 'source-link'; a.href = 'https://www.google.com/search?q=' + encodeURIComponent(pickedGame + ' single player cheat codes'); a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'CERCA ALTRI CHEAT';
+    extra.append(h,p,a); root.append(extra);
+  });
+})();
