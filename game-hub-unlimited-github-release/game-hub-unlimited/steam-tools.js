@@ -18,6 +18,41 @@
     '<article class="card"><span class="tag">Riparazione</span><h3>Fix Game</h3><p>Steam → Libreria → clic destro sul gioco → Proprietà → File installati → Verifica integrità dei file.</p><a class="source-link" href="https://help.steampowered.com/" target="_blank" rel="noopener noreferrer">Guida Steam</a></article>' +
     '<article class="card"><span class="tag">Compatibilità</span><h3>OnlineFix</h3><p>Non integriamo patch che aggirano DRM, licenze o protezioni multiplayer. Usa versioni ufficiali e servizi autorizzati.</p><span class="small">Non disponibile nell’app.</span></article></div>';
   document.querySelector('main').append(panel);
+  // Hub dei provider: collegamenti ufficiali, senza installazioni silenziose o attivazioni simulate.
+  const engineHub = document.createElement('section');
+  engineHub.className = 'cheat-intro';
+  engineHub.id = 'engineHub';
+  engineHub.innerHTML = '<h2>🧩 HUB MOTORI E PROVIDER</h2><p class="small">GAME HUB riconosce i provider disponibili e ti porta alle loro pagine ufficiali. Ogni provider mantiene il proprio catalogo e i propri requisiti: non esiste un motore unico compatibile con tutti i giochi. L’installazione resta una scelta manuale e richiede il tuo consenso.</p>' +
+    '<div class="row"><input id="engineSearch" class="search" placeholder="Cerca un motore o provider…"><button id="engineSearchBtn" class="primary">CERCA</button></div>' +
+    '<div id="engineCards" class="grid"></div><p class="small">Per sicurezza GAME HUB non scarica né esegue trainer di terze parti in automatico, non promette compatibilità universale e non integra strumenti che aggirano anti-cheat o protezioni multiplayer.</p>';
+  panel.insertBefore(engineHub, panel.children[1] || null);
+  const engineProviders = [
+    {name:'WeMod',type:'Trainer per giochi supportati',url:'https://www.wemod.com/',description:'Catalogo di modifiche per giochi PC supportati, orientato al giocatore singolo. Controlla nella pagina del gioco se supporta la tua versione.'},
+    {name:'PLITCH',type:'Trainer per giochi supportati',url:'https://www.plitch.com/en',description:'Catalogo di trucchi e modifiche per titoli supportati. Alcune funzioni possono richiedere un account o un piano a pagamento.'},
+    {name:'Vortex',type:'Gestore di mod',url:'https://www.nexusmods.com/about/vortex/',description:'Gestione e installazione di mod per giochi compatibili tramite Nexus Mods.'},
+    {name:'Steam Workshop',type:'Mod ufficiali della community',url:'https://steamcommunity.com/workshop/',description:'Mod e contenuti pubblicati dagli utenti per i giochi che supportano Workshop.'},
+    {name:'RetroArch / Libretro',type:'Database cheat per emulatori',url:'https://github.com/libretro/libretro-database',description:'Database pubblico di cheat per sistemi retrò supportati; richiede l’emulatore e il core corretti.'}
+  ];
+  function renderEngineProviders(query='') {
+    const root = document.getElementById('engineCards');
+    if (!root) return;
+    root.replaceChildren();
+    const q = query.trim().toLocaleLowerCase();
+    const matches = engineProviders.filter(p => (p.name+' '+p.type+' '+p.description).toLocaleLowerCase().includes(q));
+    if (!matches.length) { root.textContent = 'Nessun provider trovato.'; return; }
+    matches.forEach(provider => {
+      const card = document.createElement('article'); card.className = 'card';
+      const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = provider.type;
+      const title = document.createElement('h3'); title.textContent = provider.name;
+      const desc = document.createElement('p'); desc.textContent = provider.description;
+      const link = document.createElement('a'); link.className = 'source-link'; link.href = provider.url;
+      link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'APRI SITO UFFICIALE';
+      card.append(tag, title, desc, link); root.append(card);
+    });
+  }
+  renderEngineProviders();
+  document.getElementById('engineSearchBtn').addEventListener('click', () => renderEngineProviders(document.getElementById('engineSearch').value));
+  document.getElementById('engineSearch').addEventListener('keydown', e => { if (e.key === 'Enter') renderEngineProviders(e.currentTarget.value); });
   tab.addEventListener('click', () => switchTab('steamtools'));
   $('steamDetect').addEventListener('click', async () => {
     const id = $('steamAppId').value.trim(), status = $('steamDetectStatus');
