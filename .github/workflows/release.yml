@@ -15,7 +15,7 @@ on:
       tag_name:
         description: "Tag della Release da aggiornare"
         required: true
-        default: "1.4.0.0"
+        default: "1.5.0.0"
 
 permissions:
   contents: write
@@ -76,7 +76,7 @@ jobs:
       - name: Pubblica i tre file su GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.tag_name || (github.ref == 'refs/heads/main' && '1.4.0.0' || github.ref_name) }}
+          tag_name: ${{ github.event.inputs.tag_name || (github.ref == 'refs/heads/main' && '1.5.0.0' || github.ref_name) }}
           files: release/*
           generate_release_notes: true
           draft: false
