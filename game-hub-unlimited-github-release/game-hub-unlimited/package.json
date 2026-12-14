@@ -1,6 +1,6 @@
 {
   "name": "game-hub-unlimited",
-  "version": "1.0.0",
+  "version": "9.9.9",
   "description": "Game hub with safer ZIP mod installation for detected or selected game folders, universal game discovery, and verified per-game cheat integrations",
   "main": "main.js",
   "author": "Game Hub",
