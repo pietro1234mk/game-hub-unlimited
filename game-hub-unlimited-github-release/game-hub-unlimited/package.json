@@ -1,6 +1,6 @@
 {
   "name": "game-hub-unlimited",
-  "version": "1.2.4.0",
+  "version": "1.2.4",
   "description": "Cross-platform game hub with local mod library, safe ZIP mod installation and single-player command reference",
   "main": "main.js",
   "author": "Game Hub",
