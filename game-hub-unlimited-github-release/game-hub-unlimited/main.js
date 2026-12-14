@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const crypto = require('crypto');
 const os = require('os');
 const fs = require('fs/promises');
 const AdmZip = require('adm-zip');
@@ -9,6 +10,11 @@ const MAX_MOD_BYTES = 500 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 5000;
 const MAX_UNPACKED_BYTES = 300 * 1024 * 1024;
 function modsDirectory() { return path.join(app.getPath('userData'), 'mods'); }
+function deploymentFile() { return path.join(app.getPath('userData'), 'mod-deployments.json'); }
+function disabledDirectory(id) { return path.join(app.getPath('userData'), 'disabled-mods', id); }
+async function readDeployments() { try { const data = JSON.parse(await fs.readFile(deploymentFile(), 'utf8')); return Array.isArray(data) ? data : []; } catch { return []; } }
+async function writeDeployments(items) { await fs.writeFile(deploymentFile(), JSON.stringify(items, null, 2), 'utf8'); }
+function deploymentId(name, folder) { return crypto.createHash('sha256').update(name + '\\0' + folder).digest('hex').slice(0, 24); }
 async function ensureModsDirectory() { await fs.mkdir(modsDirectory(), { recursive: true }); }
 function safeModName(name) {
   const base = path.basename(String(name || 'mod')).replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 100);
@@ -88,11 +94,14 @@ app.whenReady().then(() => {
       const stat = await fs.stat(path.join(modsDirectory(), entry.name));
       files.push({ name: entry.name, size: stat.size });
     }
-    return files.sort((a,b) => a.name.localeCompare(b.name));
+    const deployments = await readDeployments();
+    return files.sort((a,b) => a.name.localeCompare(b.name)).map(file => ({ ...file, deployments: deployments.filter(d => d.archive === file.name).map(d => ({ id: d.id, folder: d.folder, enabled: d.enabled, installed: d.files.length })) }));
   });
   ipcMain.handle('remove-mod', async (_event, name) => {
     if (typeof name !== 'string' || path.basename(name) !== name) throw new Error('Nome file non valido.');
     if (!MOD_EXTENSIONS.has(path.extname(name).toLowerCase())) throw new Error('Formato non valido.');
+    const deployments = await readDeployments();
+    if (deployments.some(d => d.archive === name)) throw new Error('Prima disinstalla questa mod dai giochi.');
     await fs.rm(path.join(modsDirectory(), name), { force: true });
     return true;
   });
@@ -171,7 +180,43 @@ app.whenReady().then(() => {
       for (const file of created.reverse()) await fs.rm(file, { force: true }).catch(() => {});
       throw err;
     }
-    return { canceled: false, installed: created.length, folder: gameFolder };
+    const deployments = await readDeployments();
+    const id = deploymentId(name, gameFolder);
+    if (deployments.some(d => d.id === id)) { for (const file of created.reverse()) await fs.rm(file, { force: true }).catch(() => {}); throw new Error('Questa mod risulta già installata in questo gioco.'); }
+    deployments.push({ id, archive: name, folder: gameFolder, enabled: true, files: created.map(file => path.relative(gameFolder, file)) });
+    await writeDeployments(deployments);
+    return { canceled: false, installed: created.length, folder: gameFolder, deploymentId: id };
+  });
+  ipcMain.handle('set-mod-enabled', async (_event, id, enabled) => {
+    if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id) || typeof enabled !== 'boolean') throw new Error('Richiesta non valida.');
+    const deployments = await readDeployments(); const d = deployments.find(x => x.id === id); if (!d) throw new Error('Installazione mod non trovata.');
+    if (d.enabled === enabled) return { enabled };
+    const backup = disabledDirectory(id);
+    for (const rel of d.files) {
+      if (path.isAbsolute(rel) || rel.split(/[\\\\/]/).includes('..')) throw new Error('Manifest mod non valido.');
+      const original = path.resolve(d.folder, rel); if (!original.startsWith(path.resolve(d.folder) + path.sep)) throw new Error('Percorso mod non valido.');
+      const stored = path.resolve(backup, rel);
+      if (enabled) {
+        try { await fs.access(original); throw new Error('Impossibile riattivare: esiste già un file nella cartella del gioco.'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+        await fs.mkdir(path.dirname(original), { recursive: true }); await fs.mkdir(path.dirname(stored), { recursive: true });
+        await fs.rename(stored, original);
+      } else {
+        await fs.access(original); await fs.mkdir(path.dirname(stored), { recursive: true }); await fs.rename(original, stored);
+      }
+    }
+    d.enabled = enabled; await writeDeployments(deployments); return { enabled };
+  });
+  ipcMain.handle('uninstall-mod-deployment', async (_event, id) => {
+    if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)) throw new Error('Richiesta non valida.');
+    const deployments = await readDeployments(); const d = deployments.find(x => x.id === id); if (!d) throw new Error('Installazione mod non trovata.');
+    for (const rel of d.files) {
+      if (path.isAbsolute(rel) || rel.split(/[\\\\/]/).includes('..')) throw new Error('Manifest mod non valido.');
+      const original = path.resolve(d.folder, rel); const stored = path.resolve(disabledDirectory(id), rel);
+      if (!original.startsWith(path.resolve(d.folder) + path.sep)) throw new Error('Percorso mod non valido.');
+      await fs.rm(d.enabled ? original : stored, { force: true });
+    }
+    await fs.rm(disabledDirectory(id), { recursive: true, force: true });
+    await writeDeployments(deployments.filter(x => x.id !== id)); return true;
   });
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
