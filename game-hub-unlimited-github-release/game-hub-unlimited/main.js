@@ -1,9 +1,12 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
+const AdmZip = require('adm-zip');
 
 const MOD_EXTENSIONS = new Set(['.zip', '.7z', '.rar']);
 const MAX_MOD_BYTES = 500 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 5000;
+const MAX_UNPACKED_BYTES = 1024 * 1024 * 1024;
 function modsDirectory() { return path.join(app.getPath('userData'), 'mods'); }
 async function ensureModsDirectory() { await fs.mkdir(modsDirectory(), { recursive: true }); }
 function safeModName(name) {
@@ -29,15 +32,15 @@ app.whenReady().then(() => {
     const stat = await fs.stat(sourcePath);
     if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_MOD_BYTES) throw new Error('Il file è vuoto o supera il limite di 500 MB.');
     await ensureModsDirectory();
-    let name = safeModName(path.basename(sourcePath));
+    const name = safeModName(path.basename(sourcePath));
     let target = path.join(modsDirectory(), name);
-    if (target === sourcePath) throw new Error('Il file è già nella libreria.');
+    if (path.resolve(target) === path.resolve(sourcePath)) throw new Error('Il file è già nella libreria.');
     let n = 1;
     while (true) {
       try { await fs.access(target); target = path.join(modsDirectory(), path.parse(name).name + '-' + n++ + ext); }
       catch { break; }
     }
-    await fs.copyFile(sourcePath, target, fs.constants.COPYFILE_EXCL);
+    await fs.copyFile(sourcePath, target);
     return { name: path.basename(target), size: stat.size };
   });
   ipcMain.handle('list-mods', async () => {
@@ -52,10 +55,63 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('remove-mod', async (_event, name) => {
     if (typeof name !== 'string' || path.basename(name) !== name) throw new Error('Nome file non valido.');
-    const target = path.join(modsDirectory(), name);
     if (!MOD_EXTENSIONS.has(path.extname(name).toLowerCase())) throw new Error('Formato non valido.');
-    await fs.rm(target, { force: true });
+    await fs.rm(path.join(modsDirectory(), name), { force: true });
     return true;
+  });
+  ipcMain.handle('install-mod', async (_event, name) => {
+    if (typeof name !== 'string' || path.basename(name) !== name || path.extname(name).toLowerCase() !== '.zip') {
+      throw new Error('Per l’installazione automatica è supportato solo ZIP.');
+    }
+    const archivePath = path.join(modsDirectory(), name);
+    await fs.access(archivePath);
+    const choice = await dialog.showOpenDialog({ title: 'Scegli la cartella del gioco', properties: ['openDirectory'] });
+    if (choice.canceled || !choice.filePaths[0]) return { canceled: true };
+    const gameFolder = path.resolve(choice.filePaths[0]);
+    const confirm = await dialog.showMessageBox({
+      type: 'warning', buttons: ['Annulla', 'Installa'], defaultId: 0, cancelId: 0,
+      title: 'Conferma installazione mod',
+      message: 'Installare questa mod nella cartella selezionata?',
+      detail: 'I file esistenti non verranno sovrascritti. Installa solo mod da fonti affidabili e verifica che siano compatibili con il gioco.'
+    });
+    if (confirm.response !== 1) return { canceled: true };
+    const zip = new AdmZip(archivePath);
+    const entries = zip.getEntries();
+    if (!entries.length || entries.length > MAX_ZIP_ENTRIES) throw new Error('Archivio vuoto o con troppi elementi.');
+    let expanded = 0;
+    const planned = [];
+    for (const entry of entries) {
+      const raw = String(entry.entryName || '').replace(/\\/g, '/');
+      if (!raw || raw.startsWith('/') || /^[a-zA-Z]:/.test(raw)) throw new Error('Archivio non valido: percorso assoluto.');
+      const parts = raw.split('/');
+      if (parts.some(part => part === '..' || part === '.')) throw new Error('Archivio non valido: percorso non consentito.');
+      const destination = path.resolve(gameFolder, ...parts);
+      if (destination !== gameFolder && !destination.startsWith(gameFolder + path.sep)) throw new Error('Archivio non valido: percorso fuori dalla cartella del gioco.');
+      if (entry.isDirectory) { planned.push({ entry, destination, directory: true }); continue; }
+      const size = Number(entry.header && entry.header.size || 0);
+      expanded += size;
+      if (size < 0 || expanded > MAX_UNPACKED_BYTES) throw new Error('La mod supera il limite di estrazione di 1 GB.');
+      planned.push({ entry, destination, directory: false });
+    }
+    const files = planned.filter(x => !x.directory);
+    for (const item of files) {
+      try { await fs.access(item.destination); throw new Error('Installazione interrotta: esiste già un file chiamato ' + path.basename(item.destination) + '. Nessun file è stato sovrascritto.'); }
+      catch (err) { if (err.code !== 'ENOENT') throw err; }
+    }
+    const created = [];
+    try {
+      for (const item of planned) {
+        if (item.directory) { await fs.mkdir(item.destination, { recursive: true }); continue; }
+        await fs.mkdir(path.dirname(item.destination), { recursive: true });
+        const data = item.entry.getData();
+        await fs.writeFile(item.destination, data, { flag: 'wx' });
+        created.push(item.destination);
+      }
+    } catch (err) {
+      for (const file of created.reverse()) await fs.rm(file, { force: true }).catch(() => {});
+      throw err;
+    }
+    return { canceled: false, installed: created.length, folder: gameFolder };
   });
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
