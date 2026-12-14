@@ -1,7 +1,7 @@
 {
   "name": "game-hub-unlimited",
-  "version": "1.1.0",
-  "description": "Cross-platform PC game and mod discovery hub",
+  "version": "1.2.0",
+  "description": "Cross-platform game hub with local mod library and single-player command cheats",
   "main": "main.js",
   "author": "Game Hub",
   "license": "MIT",
