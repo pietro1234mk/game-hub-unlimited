@@ -1,7 +1,7 @@
 {
   "name": "game-hub-unlimited",
-  "version": "1.3.0",
-  "description": "Cross-platform game hub with local mod library, safe ZIP mod installation and single-player command reference",
+  "version": "1.4.0",
+  "description": "Game hub with universal game discovery, external mod and single-player cheat research sources, and local mod management",
   "main": "main.js",
   "author": "Game Hub",
   "license": "MIT",
