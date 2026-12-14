@@ -1,7 +1,7 @@
 {
   "name": "game-hub-unlimited",
-  "version": "1.4.0",
-  "description": "Game hub with universal game discovery, external mod and single-player cheat research sources, and local mod management",
+  "version": "1.5.0",
+  "description": "Game hub with safer ZIP mod installation for detected or selected game folders, universal game discovery, and verified per-game cheat integrations",
   "main": "main.js",
   "author": "Game Hub",
   "license": "MIT",
