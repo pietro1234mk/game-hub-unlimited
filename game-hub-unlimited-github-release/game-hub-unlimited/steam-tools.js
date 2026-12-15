@@ -22,9 +22,9 @@
   const engineHub = document.createElement('section');
   engineHub.className = 'cheat-intro';
   engineHub.id = 'engineHub';
-  engineHub.innerHTML = '<h2>🧩 HUB MOTORI E PROVIDER</h2><p class="small">GAME HUB riconosce i provider disponibili e ti porta alle loro pagine ufficiali. Ogni provider mantiene il proprio catalogo e i propri requisiti: non esiste un motore unico compatibile con tutti i giochi. L’installazione resta una scelta manuale e richiede il tuo consenso.</p>' +
+  engineHub.innerHTML = '<h2>🧩 UNIVERSAL CHEAT LAB · APP E MOTORI</h2><p class="small">Unisce in un solo pannello trainer, gestori di mod, database di codici e strumenti per emulatori. Ogni motore mantiene le proprie funzioni e compatibilità: il laboratorio sceglie la soluzione adatta al gioco, senza fingere che un singolo cheat funzioni ovunque. L’installazione resta manuale e richiede il tuo consenso.</p>' +
     '<div class="row"><input id="engineSearch" class="search" placeholder="Cerca un motore o provider…"><button id="engineSearchBtn" class="primary">CERCA</button></div>' +
-    '<div id="engineCards" class="grid"></div><p class="small">Per sicurezza GAME HUB non scarica né esegue trainer di terze parti in automatico, non promette compatibilità universale e non integra strumenti che aggirano anti-cheat o protezioni multiplayer.</p>';
+    '<div id="engineCards" class="grid"></div><p class="small">Il laboratorio combina cataloghi e profili, ma non esiste un cheat universale valido per ogni gioco. GAME HUB non esegue trainer di terze parti in automatico e non aggira anti-cheat o protezioni multiplayer.</p>';
   panel.insertBefore(engineHub, panel.children[1] || null);
   const engineProviders = [
     {name:'WeMod',type:'Trainer per giochi supportati',url:'https://www.wemod.com/',description:'Trainer per titoli PC supportati, soprattutto single-player. La compatibilità dipende dal gioco e dalla sua versione.'},
@@ -83,7 +83,7 @@
   const profileHub = document.createElement('section');
   profileHub.className = 'cheat-intro';
   profileHub.id = 'cheatEngineHub';
-  profileHub.innerHTML = '<h2>⚙️ CHEAT ENGINE HUB</h2><p class="small">Crea e salva un profilo per ogni gioco. I pulsanti attivano/disattivano le opzioni NEL PROFILO, non nel gioco. L’attivazione in gioco è disponibile solo tramite codici, menu o integrazioni native verificate.</p>' +
+  profileHub.innerHTML = '<h2>⚙️ UNIVERSAL CHEAT LAB · PROFILI</h2><p class="small">Crea un profilo per ogni gioco e tieni insieme le opzioni che vuoi usare. I toggle salvano la configurazione nell’app: l’attivazione nel gioco avviene solo tramite codici, menu o integrazioni native realmente supportate.</p>' +
     '<div class="row"><input id="profileGameName" class="search" placeholder="Nome gioco per il profilo"><button id="profileCreate" class="primary">CREA PROFILO</button></div>' +
     '<div id="profileStatus" class="notice">Nessun profilo selezionato.</div><div id="profileOptions" class="grid"></div>';
   searchArea.append(profileHub);
