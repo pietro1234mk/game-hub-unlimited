@@ -152,19 +152,28 @@ app.whenReady().then(() => {
     const zip = new AdmZip(archivePath);
     const entries = zip.getEntries();
     if (!entries.length || entries.length > MAX_ZIP_ENTRIES) throw new Error('Archivio vuoto o con troppi elementi.');
+    // Rimuove un'unica cartella contenitore ZIP, ma conserva cartelle note come Data, BepInEx e Mods.
+    const normalized = entries.map(entry => ({ entry, raw: String(entry.entryName || '').replace(/\\/g, '/') }));
+    const filePaths = normalized.filter(x => !x.entry.isDirectory).map(x => x.raw.split('/').filter(Boolean));
+    const first = filePaths.map(parts => parts[0]).filter(Boolean);
+    const wrapper = first.length && first.every(x => x === first[0]) ? first[0] : '';
+    const knownRoots = new Set(['BepInEx','MelonLoader','Mods','Mod','Data','Content','StreamingAssets','Plugins','plugins','scripts','Script','Scripts','config','Configs','Assets','Resources','Packages','Paks','GameData']);
+    const stripWrapper = !!wrapper && !knownRoots.has(wrapper) && filePaths.every(parts => parts.length > 1);
     let expanded = 0;
     const planned = [];
-    for (const entry of entries) {
-      const raw = String(entry.entryName || '').replace(/\\/g, '/');
+    for (const item of normalized) {
+      const entry = item.entry;
+      const raw = stripWrapper && item.raw.startsWith(wrapper + '/') ? item.raw.slice(wrapper.length + 1) : item.raw;
       if (!raw || raw.startsWith('/') || /^[a-zA-Z]:/.test(raw)) throw new Error('Archivio non valido: percorso assoluto.');
-      const parts = raw.split('/');
+      const parts = raw.split('/').filter(Boolean);
       if (parts.some(part => part === '..' || part === '.')) throw new Error('Archivio non valido: percorso non consentito.');
+      if (!parts.length) continue;
       const destination = path.resolve(gameFolder, ...parts);
       if (destination !== gameFolder && !destination.startsWith(gameFolder + path.sep)) throw new Error('Archivio non valido: percorso fuori dalla cartella del gioco.');
       if (entry.isDirectory) { planned.push({ entry, destination, directory: true }); continue; }
       const size = Number(entry.header && entry.header.size || 0);
       expanded += size;
-      if (size < 0 || expanded > MAX_UNPACKED_BYTES) throw new Error('La mod supera il limite di estrazione di 1 GB.');
+      if (size < 0 || expanded > MAX_UNPACKED_BYTES) throw new Error('La mod supera il limite di estrazione di 300 MB.');
       planned.push({ entry, destination, directory: false });
     }
     const files = planned.filter(x => !x.directory);
@@ -205,7 +214,7 @@ app.whenReady().then(() => {
     if (deployments.some(d => d.id === id)) { for (const file of created.reverse()) await fs.rm(file, { force: true }).catch(() => {}); throw new Error('Questa mod risulta già installata in questo gioco.'); }
     deployments.push({ id, archive: name, folder: gameFolder, enabled: true, files: created.map(file => path.relative(gameFolder, file)) });
     await writeDeployments(deployments);
-    return { canceled: false, installed: created.length, folder: gameFolder, deploymentId: id };
+    return { canceled: false, installed: created.length, folder: gameFolder, deploymentId: id, strippedWrapper: stripWrapper, note: 'File copiati sul disco; compatibilità e percorso richiesto dipendono dal gioco e dalla mod.' };
   });
   ipcMain.handle('set-mod-enabled', async (_event, id, enabled) => {
     if (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id) || typeof enabled !== 'boolean') throw new Error('Richiesta non valida.');
