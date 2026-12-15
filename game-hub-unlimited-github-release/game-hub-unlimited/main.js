@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
 const fs = require('fs/promises');
+const fsConstants = require('fs').constants;
 const AdmZip = require('adm-zip');
 
 const MOD_EXTENSIONS = new Set(['.zip', '.7z', '.rar']);
@@ -157,7 +158,7 @@ app.whenReady().then(() => {
     const destination = path.join(choice.filePaths[0], name);
     try { await fs.access(destination); throw new Error('Esiste già un file con questo nome: nessun file è stato sovrascritto.'); }
     catch (err) { if (err.code !== 'ENOENT') throw err; }
-    await fs.copyFile(source, destination, fs.constants.COPYFILE_EXCL);
+    await fs.copyFile(source, destination, fsConstants.COPYFILE_EXCL);
     return { canceled: false, destination };
   });
 
