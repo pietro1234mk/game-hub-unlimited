@@ -27,11 +27,18 @@
     '<div id="engineCards" class="grid"></div><p class="small">Per sicurezza GAME HUB non scarica né esegue trainer di terze parti in automatico, non promette compatibilità universale e non integra strumenti che aggirano anti-cheat o protezioni multiplayer.</p>';
   panel.insertBefore(engineHub, panel.children[1] || null);
   const engineProviders = [
-    {name:'WeMod',type:'Trainer per giochi supportati',url:'https://www.wemod.com/',description:'Catalogo di modifiche per giochi PC supportati, orientato al giocatore singolo. Controlla nella pagina del gioco se supporta la tua versione.'},
-    {name:'PLITCH',type:'Trainer per giochi supportati',url:'https://www.plitch.com/en',description:'Catalogo di trucchi e modifiche per titoli supportati. Alcune funzioni possono richiedere un account o un piano a pagamento.'},
-    {name:'Vortex',type:'Gestore di mod',url:'https://www.nexusmods.com/about/vortex/',description:'Gestione e installazione di mod per giochi compatibili tramite Nexus Mods.'},
-    {name:'Steam Workshop',type:'Mod ufficiali della community',url:'https://steamcommunity.com/workshop/',description:'Mod e contenuti pubblicati dagli utenti per i giochi che supportano Workshop.'},
-    {name:'RetroArch / Libretro',type:'Database cheat per emulatori',url:'https://github.com/libretro/libretro-database',description:'Database pubblico di cheat per sistemi retrò supportati; richiede l’emulatore e il core corretti.'}
+    {name:'WeMod',type:'Trainer per giochi supportati',url:'https://www.wemod.com/',description:'Trainer per titoli PC supportati, soprattutto single-player. La compatibilità dipende dal gioco e dalla sua versione.'},
+    {name:'PLITCH',type:'Trainer per giochi supportati',url:'https://www.plitch.com/',description:'Catalogo di trainer e modifiche per giochi supportati; alcune funzioni richiedono account o abbonamento.'},
+    {name:'Cheat Happens / Aurora',type:'Trainer e app desktop',url:'https://www.cheathappens.com/',description:'Servizio di trainer e applicazione Aurora per titoli supportati. Verifica requisiti, costi e compatibilità sul sito ufficiale.'},
+    {name:'Cheat Engine',type:'Strumento avanzato per giochi offline',url:'https://www.cheatengine.org/',description:'Strumento avanzato di analisi e modifica per uso legittimo in giochi offline/single-player. Non usarlo con multiplayer o anti-cheat; scarica solo dal sito ufficiale.'},
+    {name:'Nexus Mods / Vortex',type:'Gestore e catalogo mod',url:'https://www.nexusmods.com/about/vortex/',description:'Gestore di mod e catalogo Nexus Mods per giochi compatibili.'},
+    {name:'Mod Organizer 2',type:'Gestore di mod',url:'https://www.modorganizer.org/',description:'Gestore di mod, usato soprattutto con alcuni giochi Bethesda. Controlla la compatibilità del titolo.'},
+    {name:'Thunderstore / r2modman',type:'Mod manager',url:'https://thunderstore.io/',description:'Catalogo e gestore di mod per giochi supportati, tramite Thunderstore e r2modman.'},
+    {name:'CurseForge',type:'Mod manager e catalogo',url:'https://www.curseforge.com/',description:'Mod e modpack per giochi supportati, tra cui Minecraft.'},
+    {name:'Steam Workshop',type:'Mod della community Steam',url:'https://steamcommunity.com/workshop/',description:'Contenuti della community per i giochi che integrano Steam Workshop.'},
+    {name:'RetroArch / Libretro',type:'Cheat per emulatori retrò',url:'https://github.com/libretro/libretro-database',description:'Database pubblico di codici per sistemi retrò supportati; serve l’emulatore e il core corretti.'},
+    {name:'GameBanana',type:'Mod e contenuti community',url:'https://gamebanana.com/',description:'Portale community con mod e contenuti per diversi giochi. Controlla autore, commenti e requisiti.'},
+    {name:'Mod DB',type:'Database di mod',url:'https://www.moddb.com/',description:'Archivio di mod, total conversion e contenuti community per giochi PC.'}
   ];
   function renderEngineProviders(query='') {
     const root = document.getElementById('engineCards');
