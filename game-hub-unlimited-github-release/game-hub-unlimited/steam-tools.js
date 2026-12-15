@@ -87,6 +87,57 @@
     '<div class="row"><input id="profileGameName" class="search" placeholder="Nome gioco per il profilo"><button id="profileCreate" class="primary">CREA PROFILO</button></div>' +
     '<div id="profileStatus" class="notice">Nessun profilo selezionato.</div><div id="profileOptions" class="grid"></div>';
   searchArea.append(profileHub);
+
+  // Libreria reale di file cheat RetroArch (.cht): importa, conserva ed esporta
+  // nella cartella Cheats scelta dall'utente. L'attivazione si completa in RetroArch.
+  const retroArchHub = document.createElement('section');
+  retroArchHub.className = 'cheat-intro';
+  retroArchHub.id = 'retroArchCheatLibrary';
+  retroArchHub.innerHTML = '<h2>🎮 RETROARCH · LIBRERIA CHEAT</h2><p class="small">Importa file .cht compatibili con RetroArch, conservali nella libreria di GAME HUB ed esportali nella cartella Cheats dell’emulatore. GAME HUB controlla il formato, ma non può verificare ogni codice né attivarlo dentro l’emulatore.</p><div class="row"><button id="importRetroCheat" class="primary">IMPORTA FILE .CHT</button><button id="refreshRetroCheats" class="install-button">AGGIORNA ELENCO</button></div><div id="retroCheatStatus" class="notice">Nessun file caricato in questa sessione.</div><div id="retroCheatFiles" class="grid"></div>';
+  searchArea.append(retroArchHub);
+  async function renderRetroCheatFiles() {
+    const root = document.getElementById('retroCheatFiles');
+    const status = document.getElementById('retroCheatStatus');
+    root.replaceChildren();
+    if (!window.gameHub?.listCheatFiles) {
+      status.textContent = 'Questa funzione richiede la versione desktop aggiornata.';
+      return;
+    }
+    try {
+      const files = await window.gameHub.listCheatFiles();
+      if (!files.length) { status.textContent = 'Libreria vuota. Importa un file .cht ottenuto da una fonte affidabile.'; return; }
+      status.textContent = files.length + ' file .cht nella libreria locale.';
+      files.forEach(file => {
+        const card = document.createElement('article'); card.className = 'card';
+        const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'RETROARCH · .CHT';
+        const h = document.createElement('h3'); h.textContent = file.name;
+        const p = document.createElement('p'); p.textContent = (file.size / 1024).toFixed(1) + ' KB · file conservato sul PC';
+        const b = document.createElement('button'); b.className = 'install-button'; b.textContent = 'ESPORTA IN RETROARCH';
+        b.addEventListener('click', async () => {
+          b.disabled = true; b.textContent = 'ESPORTAZIONE…';
+          try {
+            const result = await window.gameHub.exportCheatFile(file.name);
+            if (result.canceled) { b.textContent = 'ANNULLATO'; }
+            else { b.textContent = 'ESPORTATO'; status.textContent = 'File esportato. In RetroArch apri Quick Menu → Cheats → Load Cheat File (Replace).'; }
+          } catch (error) { b.textContent = 'RIPROVA'; status.textContent = error.message || 'Esportazione non riuscita.'; }
+          finally { b.disabled = false; }
+        });
+        card.append(tag, h, p, b); root.append(card);
+      });
+    } catch (error) { status.textContent = error.message || 'Impossibile leggere la libreria cheat.'; }
+  }
+  document.getElementById('importRetroCheat').addEventListener('click', async () => {
+    const status = document.getElementById('retroCheatStatus');
+    try {
+      const result = await window.gameHub.importCheatFile();
+      if (result.canceled) { status.textContent = 'Importazione annullata.'; return; }
+      status.textContent = 'Importato ' + result.name + ' · ' + result.entries + ' voci cheat rilevate. Controlla sistema, regione e versione del gioco.';
+      await renderRetroCheatFiles();
+    } catch (error) { status.textContent = error.message || 'Importazione non riuscita.'; }
+  });
+  document.getElementById('refreshRetroCheats').addEventListener('click', renderRetroCheatFiles);
+  renderRetroCheatFiles();
+
   const profileOptions = [
     'God Mode','Noclip','Vita infinita','One-Shot Kill','Soldi infiniti',
     'Gemme infinite','Tempo infinito','Risorse illimitate','Sblocca armi','Sblocca tutto'
