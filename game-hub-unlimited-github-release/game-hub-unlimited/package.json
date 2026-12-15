@@ -1,6 +1,6 @@
 {
   "name": "game-hub-unlimited",
-  "version": "1.0.0.0.2",
+  "version": "1.0.2",
   "description": "GAME HUB UNLIMITED with safer ZIP mod deployment and wrapper-folder handling",
   "main": "main.js",
   "author": "Game Hub",
