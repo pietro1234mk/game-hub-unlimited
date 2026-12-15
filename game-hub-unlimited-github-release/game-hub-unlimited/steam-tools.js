@@ -83,7 +83,7 @@
   const profileHub = document.createElement('section');
   profileHub.className = 'cheat-intro';
   profileHub.id = 'cheatEngineHub';
-  profileHub.innerHTML = '<h2>⚙️ UNIVERSAL CHEAT LAB · PROFILI</h2><p class="small">Crea un profilo per ogni gioco e tieni insieme le opzioni che vuoi usare. I toggle salvano la configurazione nell’app: l’attivazione nel gioco avviene solo tramite codici, menu o integrazioni native realmente supportate.</p>' +
+  profileHub.innerHTML = '<h2>⚙️ UNIVERSAL CHEAT LAB · PROFILI</h2><p class="small">Crea un profilo per ogni gioco e tieni insieme le opzioni che vuoi usare. Le caselle salvano solo preferenze del profilo: non sono interruttori di trucchi attivi nel gioco. L’attivazione avviene solo tramite codici, menu o integrazioni native realmente supportate.</p>' +
     '<div class="row"><input id="profileGameName" class="search" placeholder="Nome gioco per il profilo"><button id="profileCreate" class="primary">CREA PROFILO</button></div>' +
     '<div id="profileStatus" class="notice">Nessun profilo selezionato.</div><div id="profileOptions" class="grid"></div>';
   searchArea.append(profileHub);
@@ -123,7 +123,7 @@
         latest[activeProfileGame] = current;
         const saved = writeProfiles(latest);
         text.textContent = option + ' · ' + (input.checked ? 'NEL PROFILO: ON' : 'NEL PROFILO: OFF');
-        status.textContent = saved ? 'Profilo salvato. Queste opzioni sono configurazioni, non trucchi attivi nel gioco.' : 'Impossibile salvare il profilo in questo ambiente.';
+        status.textContent = saved ? 'Profilo salvato. Queste opzioni sono preferenze del profilo, non trucchi attivi nel gioco.' : 'Impossibile salvare il profilo in questo ambiente.';
       });
       label.append(input, text); card.append(label); root.append(card);
     });
@@ -211,22 +211,15 @@
             try { await navigator.clipboard.writeText(code); copy.textContent = 'COPIATO'; }
             catch { copy.textContent = code; }
           });
-          const toggle = document.createElement('button'); toggle.className = 'install-button'; toggle.textContent = 'ACCENDI';
-          toggle.setAttribute('aria-pressed', 'false');
-          const state = document.createElement('span'); state.className = 'small'; state.textContent = 'SPENTO';
-          toggle.addEventListener('click', () => {
-            const enabled = toggle.getAttribute('aria-pressed') !== 'true';
-            toggle.setAttribute('aria-pressed', String(enabled));
-            toggle.textContent = enabled ? 'SPEGNI' : 'ACCENDI';
-            state.textContent = enabled ? 'SEGNATO ATTIVO' : 'SPENTO';
-          });
-          controls.append(copy, toggle, state);
+          const state = document.createElement('span'); state.className = 'small'; state.textContent = 'DA INSERIRE NEL GIOCO';
+          copy.addEventListener('click', () => { state.textContent = 'CODICE COPIATO · INSERISCILO NEL GIOCO'; });
+          controls.append(copy, state);
           line.append(name, value, controls); section.append(line);
         });
         root.append(section);
       });
       const note = document.createElement('p'); note.className = 'small';
-      note.textContent = 'ACCENDI/SPEGNI cambia solo il promemoria di stato in GAME HUB: non può attivare il potere dentro LEGO Harry Potter. Prima inserisci il codice nel gioco; poi attiva o disattiva l’Extra dal menu Extras. Alcuni codici possono variare in base alla versione.';
+      note.textContent = 'GAME HUB non mostra più interruttori finti per questi codici: COPIA CODICE copia il codice, che va inserito nel gioco. Dopo averlo sbloccato, attiva o disattiva l’Extra dal menu Extras. Alcuni codici possono variare in base alla versione.';
       root.append(note);
       return;
     }
