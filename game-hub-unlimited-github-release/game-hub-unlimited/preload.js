@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('gameHub', {
   removeMod: (name) => ipcRenderer.invoke('remove-mod', name),
   installMod: (name, appId) => ipcRenderer.invoke('install-mod', name, appId),
   findSteamGame: (appId) => ipcRenderer.invoke('find-steam-game', appId),
+  searchSteamGames: (query) => ipcRenderer.invoke('search-steam-games', query),
   importCheatFile: () => ipcRenderer.invoke('import-cheat-file'),
   listCheatFiles: () => ipcRenderer.invoke('list-cheat-files'),
   exportCheatFile: (name) => ipcRenderer.invoke('export-cheat-file', name),
