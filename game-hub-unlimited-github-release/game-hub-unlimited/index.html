@@ -134,7 +134,18 @@ async function importFiles(files){
   else $('modStatus').textContent='Importazione completata: '+imported+' archivio/i aggiunto/i alla libreria.';
   await loadMods();
 }
-$('chooseFiles').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>importFiles([...e.target.files]);const drop=$('drop');drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');importFiles([...e.dataTransfer.files])};
+$('chooseFiles').onclick=async()=>{
+  if(!window.gameHub?.chooseModFiles){$('fileInput').click();return}
+  $('modStatus').textContent='Seleziona uno o più archivi dal computer…';
+  try{
+    const result=await window.gameHub.chooseModFiles();
+    if(result.canceled){$('modStatus').textContent='Importazione annullata.';return}
+    const imported=result.imported||[],errors=result.errors||[];
+    $('modStatus').textContent=(imported.length?'Importate '+imported.length+' mod. ':'Nessun archivio importato. ')+(errors.length?'Problemi: '+errors.map(x=>x.file+': '+x.message).join(' · '):'');
+    await loadMods();
+  }catch(error){$('modStatus').textContent='Importazione non riuscita: '+(error.message||'errore del selettore file.')}
+};
+$('fileInput').onchange=e=>importFiles([...e.target.files]);const drop=$('drop');drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');importFiles([...e.dataTransfer.files])};
 const gameDrop=$('gameModDrop');
 gameDrop.ondragover=e=>{e.preventDefault();gameDrop.classList.add('over')};
 gameDrop.ondragleave=()=>gameDrop.classList.remove('over');
