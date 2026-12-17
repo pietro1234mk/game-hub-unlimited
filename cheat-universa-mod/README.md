@@ -1,5 +1,7 @@
 # Cheat Universa Mod 1.0.3
 
+Aggiornamento: rilevamento delle librerie Steam aggiuntive tramite `libraryfolders.vdf`.
+
 Gestore desktop per installare pacchetti ZIP di mod e pacchetti cheat specifici per il gioco, ispirato al flusso di installazione di GAME HUB UNLIMITED 1.0.0.0.2.
 
 ## Funzioni
