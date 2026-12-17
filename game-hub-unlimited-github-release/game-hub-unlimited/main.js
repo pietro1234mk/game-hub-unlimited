@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, net } = require('electron');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
@@ -15,7 +15,7 @@ function deploymentFile() { return path.join(app.getPath('userData'), 'mod-deplo
 function gameFoldersFile() { return path.join(app.getPath('userData'), 'game-folders.json'); }
 function cheatsDirectory() { return path.join(app.getPath('userData'), 'cheats'); }
 async function readGameFolders() { try { const data = JSON.parse(await fs.readFile(gameFoldersFile(), 'utf8')); return data && typeof data === 'object' && !Array.isArray(data) ? data : {}; } catch { return {}; } }
-async function saveGameFolder(appId, folder) { if (!/^\\d+$/.test(String(appId || ''))) return; const folders = await readGameFolders(); folders[String(appId)] = folder; await fs.writeFile(gameFoldersFile(), JSON.stringify(folders, null, 2), 'utf8'); }
+async function saveGameFolder(appId, folder) { if (!/^\d+$/.test(String(appId || ''))) return; const folders = await readGameFolders(); folders[String(appId)] = folder; await fs.writeFile(gameFoldersFile(), JSON.stringify(folders, null, 2), 'utf8'); }
 function disabledDirectory(id) { return path.join(app.getPath('userData'), 'disabled-mods', id); }
 async function readDeployments() { try { const data = JSON.parse(await fs.readFile(deploymentFile(), 'utf8')); return Array.isArray(data) ? data : []; } catch { return []; } }
 async function writeDeployments(items) { await fs.writeFile(deploymentFile(), JSON.stringify(items, null, 2), 'utf8'); }
@@ -109,6 +109,18 @@ app.whenReady().then(() => {
     if (deployments.some(d => d.archive === name)) throw new Error('Prima disinstalla questa mod dai giochi.');
     await fs.rm(path.join(modsDirectory(), name), { force: true });
     return true;
+  });
+  ipcMain.handle('search-steam-games', async (_event, query) => {
+    const term = String(query || '').trim().slice(0, 120);
+    if (!term) return [];
+    const url = 'https://store.steampowered.com/api/storesearch/?term=' + encodeURIComponent(term) + '&l=italian&cc=it';
+    const response = await net.fetch(url, { headers: { 'User-Agent': 'Game-Hub-Unlimited/1.0' } });
+    if (!response.ok) throw new Error('Steam non disponibile (HTTP ' + response.status + ').');
+    const data = await response.json();
+    return (Array.isArray(data.items) ? data.items : []).slice(0, 20).map(item => ({
+      id: String(item.id), name: String(item.name || ''),
+      url: 'https://store.steampowered.com/app/' + encodeURIComponent(item.id) + '/'
+    }));
   });
   ipcMain.handle('find-steam-game', async (_event, appId) => findSteamGame(appId));
   ipcMain.handle('import-cheat-file', async () => {
