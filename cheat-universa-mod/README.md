@@ -1,27 +1,27 @@
-# Cheat Universa Mod 1.0.2
+# Cheat Universa Mod 1.0.3
 
 Gestore desktop per installare pacchetti ZIP di mod e pacchetti cheat specifici per il gioco, ispirato al flusso di installazione di GAME HUB UNLIMITED 1.0.0.0.2.
 
 ## Funzioni
-- Rilevamento delle cartelle giochi Steam nelle posizioni standard di Windows, Linux e macOS.
+- Rilevamento delle cartelle giochi Steam nelle posizioni standard e nelle librerie aggiuntive configurate in `libraryfolders.vdf` su Windows, Linux e macOS.
 - Installazione di mod da ZIP nella cartella di gioco selezionata.
 - Rilevamento di una singola cartella contenitore nello ZIP, mantenendo la struttura interna dei file.
 - Installazione di pacchetti cheat da ZIP nella cartella plugin/cheat scelta dall'utente.
 - Backup dei file esistenti prima della sostituzione.
 - Gestione ACCENDI / SPEGNI / DISINSTALLA per i pacchetti installati tramite ZIP.
-- Verifica dei file registrati: segnala file mancanti o conferma che i file installati/disattivati sono presenti.
+- Importazione di cartelle MOD con registrazione nel gestore: i pacchetti importati possono essere accesi, spenti, verificati e disinstallati.\n- Ricerca web di MOD e pacchetti cheat in base al nome del gioco, tramite browser.\n- Operazioni ACCENDI/SPEGNI con tentativo di ripristino automatico se un trasferimento si interrompe.\n- Verifica dei file registrati: segnala file mancanti o conferma che i file installati/disattivati sono presenti.
 - Ripristino dei file originali durante la disinstallazione.
 - Catalogo categorie: God Mode, Noclip, Vita infinita, One-Shot Kill, Soldi infiniti, Gemme infinite, Tempo infinito, Risorse illimitate, Sblocca armi e Sblocca tutto.
 
 ## Compatibilità
-La verifica file controlla soltanto la presenza dei file registrati: non è un test di compatibilità funzionale. Le mod e i pacchetti cheat devono essere progettati per il gioco, la sua versione e il loader usato. Il rilevamento Steam individua le cartelle comuni, ma non conosce automaticamente la destinazione corretta di ogni mod: controlla sempre il percorso scelto. L'app non crea cheat universali, non altera la memoria dei giochi e non aggira sistemi anti-cheat. Le categorie sono descrittive, non cheat integrati.
+La verifica file controlla soltanto la presenza dei file registrati: non è un test di compatibilità funzionale. Le mod e i pacchetti cheat devono essere progettati per il gioco, la sua versione e il loader usato. Il rilevamento Steam individua le cartelle comuni, ma non conosce automaticamente la destinazione corretta di ogni mod: controlla sempre il percorso scelto. L'app non crea cheat universali, non altera la memoria dei giochi e non aggira sistemi anti-cheat. Le categorie sono descrittive, non cheat integrati. La ricerca online apre risultati nel browser e non scarica o installa automaticamente contenuti. L'app non include un archivio di cheat pronti: devi importare pacchetti compatibili e verificare che siano consentiti dal gioco.
 
 ## Uso
 1. Premi **Rileva giochi Steam** e seleziona il gioco, oppure scegli manualmente la cartella.
 2. Per le mod, imposta la cartella principale del gioco o la destinazione richiesta dal mod loader.
 3. Per i cheat, imposta la cartella plugin/cheat richiesta dal loader specifico.
 4. Premi **Installa MOD da ZIP** o **Installa pacchetto CHEAT da ZIP**.
-5. Usa **ACCENDI**, **SPEGNI**, **VERIFICA FILE** o **DISINSTALLA** nell'elenco. I pacchetti gestiti vengono registrati e i file originali vengono salvati prima della sostituzione.
+5. Usa **ACCENDI**, **SPEGNI**, **VERIFICA FILE** o **DISINSTALLA** nell'elenco. I pacchetti ZIP e le cartelle MOD importate vengono registrati.\n6. Usa **Cerca MOD online** o **Cerca CHEAT online** per aprire una ricerca web riferita al gioco selezionato.
 
 Fai un backup dei salvataggi prima di installare mod. Non usare mod in multiplayer o con anti-cheat se non sono esplicitamente consentite.
 
