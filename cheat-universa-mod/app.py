@@ -1,5 +1,8 @@
 import json
 import os
+import re
+import webbrowser
+import urllib.parse
 import shutil
 import tempfile
 import zipfile
@@ -10,7 +13,7 @@ from datetime import datetime
 from uuid import uuid4
 
 APP_NAME = "Cheat Universa Mod"
-APP_VERSION = "1.0.2"
+APP_VERSION = "1.0.3"
 DATA_DIR = Path.home() / ".cheat_universa_mod"
 MANIFEST_DIR = DATA_DIR / "packages"
 BACKUP_DIR = DATA_DIR / "backups"
@@ -24,18 +27,33 @@ CHEAT_CATEGORIES = [
 
 def steam_game_folders():
     home = Path.home()
-    candidates = [
-        Path("C:/Program Files (x86)/Steam/steamapps/common"),
-        Path("C:/Program Files/Steam/steamapps/common"),
-        home / ".steam/steam/steamapps/common",
-        home / ".local/share/Steam/steamapps/common",
-        home / "Library/Application Support/Steam/steamapps/common",
+    steam_roots = [
+        Path("C:/Program Files (x86)/Steam"), Path("C:/Program Files/Steam"),
+        home / ".steam/steam", home / ".local/share/Steam",
+        home / "Library/Application Support/Steam",
     ]
-    found = []
-    for folder in candidates:
+    common_dirs = set()
+    for root in steam_roots:
+        if not root.is_dir():
+            continue
+        common_dirs.add(root / "steamapps" / "common")
+        vdf = root / "steamapps" / "libraryfolders.vdf"
+        if vdf.is_file():
+            try:
+                content = vdf.read_text(encoding="utf-8", errors="ignore")
+                for raw in re.findall(r'"path"\\s+"([^"]+)"', content):
+                    library = Path(raw.replace("\\\\", "/"))
+                    common_dirs.add(library / "steamapps" / "common")
+            except OSError:
+                pass
+    found = set()
+    for folder in common_dirs:
         if folder.is_dir():
-            found.extend(p for p in folder.iterdir() if p.is_dir())
-    return sorted(set(found), key=lambda p: p.name.lower())
+            try:
+                found.update(p for p in folder.iterdir() if p.is_dir())
+            except OSError:
+                continue
+    return sorted(found, key=lambda p: (p.name.lower(), str(p).lower()))
 
 def safe_member_path(name):
     p = Path(name.replace("\\", "/"))
@@ -106,6 +124,8 @@ class Manager(tk.Tk):
         ttk.Button(actions, text="Installa MOD da ZIP…", command=lambda: self.install_zip("mod")).pack(side="left", padx=4)
         ttk.Button(actions, text="Installa pacchetto CHEAT da ZIP…", command=lambda: self.install_zip("cheat")).pack(side="left", padx=4)
         ttk.Button(actions, text="Importa cartella…", command=self.import_folder).pack(side="left", padx=4)
+        ttk.Button(actions, text="Cerca MOD online", command=lambda: self.search_online("mod")).pack(side="left", padx=4)
+        ttk.Button(actions, text="Cerca CHEAT online", command=lambda: self.search_online("cheat")).pack(side="left", padx=4)
         ttk.Button(actions, text="Aggiorna elenco", command=self.refresh_packages).pack(side="right", padx=4)
 
         manager = ttk.LabelFrame(root, text="Pacchetti installati — seleziona per ON / OFF / DISINSTALLA", padding=8)
@@ -239,24 +259,50 @@ class Manager(tk.Tk):
             shutil.rmtree(backup_root, ignore_errors=True)
             messagebox.showerror(APP_NAME, f"Installazione non riuscita: {exc}")
 
+    def search_online(self, kind):
+        game = Path(self.mod_dir.get()).name if self.mod_dir.get() else ""
+        if not game or game in (".", "/"):
+            game = self.game_choice.get().strip()
+        if not game:
+            messagebox.showinfo(APP_NAME, "Seleziona prima un gioco Steam o la sua cartella.")
+            return
+        term = f"{game} {'mods' if kind == 'mod' else 'single player trainer or cheat mod'}"
+        url = "https://www.google.com/search?q=" + urllib.parse.quote(term)
+        webbrowser.open(url)
+        self.status.set("Ricerca aperta nel browser. Controlla sempre fonte, versione e compatibilità.")
+
     def import_folder(self):
-        source = filedialog.askdirectory(title="Seleziona la cartella pacchetto")
+        source = filedialog.askdirectory(title="Seleziona la cartella pacchetto MOD")
         if not source:
             return
-        kind = "mod"
-        target = self.target_for(kind)
+        target = self.target_for("mod")
         if target is None:
             return
-        source = Path(source)
+        source = Path(source).resolve()
         name = source.name
         dest = target / name
         if dest.exists():
             messagebox.showerror(APP_NAME, "Esiste già una cartella con questo nome.")
             return
+        package_id = uuid4().hex
+        manifest_path = MANIFEST_DIR / f"{package_id}.json"
         try:
-            shutil.copytree(source, dest)
-            self.status.set(f"Cartella importata: {name}. Verifica loader e compatibilità.")
+            files = [p for p in source.rglob("*") if p.is_file() and not p.is_symlink()]
+            if not files:
+                raise ValueError("La cartella non contiene file installabili.")
+            MANIFEST_DIR.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source, dest, symlinks=False)
+            entries = [{"relative": str((Path(name) / p.relative_to(source)).as_posix()), "backup": None}
+                       for p in files]
+            manifest = {"id": package_id, "name": name, "kind": "mod", "target": str(target),
+                        "enabled": True, "entries": entries,
+                        "installed_at": datetime.now().isoformat(timespec="seconds")}
+            manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+            self.status.set(f"Cartella importata e registrata: {name}. Ora è gestibile da ON/OFF e DISINSTALLA.")
+            self.refresh_packages()
         except Exception as exc:
+            shutil.rmtree(dest, ignore_errors=True)
+            manifest_path.unlink(missing_ok=True)
             messagebox.showerror(APP_NAME, f"Importazione non riuscita: {exc}")
 
     def refresh_packages(self):
@@ -292,29 +338,43 @@ class Manager(tk.Tk):
         target = Path(data["target"])
         package_id = data["id"]
         disabled_root = DISABLED_DIR / package_id
+        moved = []
         try:
             for item in data["entries"]:
                 rel = Path(item["relative"])
+                if rel.is_absolute() or ".." in rel.parts:
+                    raise ValueError(f"Percorso pacchetto non valido: {rel}")
                 live = target / rel
                 parked = disabled_root / rel
                 if enabled:
                     if live.exists():
                         raise FileExistsError(f"Non posso riattivare {rel}: il file esiste già.")
-                    if not parked.exists():
+                    if not parked.is_file():
                         raise FileNotFoundError(f"File disattivato non trovato: {rel}")
                     live.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(parked), str(live))
+                    moved.append((live, parked))
                 else:
                     if not live.is_file():
                         raise FileNotFoundError(f"File installato non trovato: {rel}")
                     parked.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(live), str(parked))
+                    moved.append((parked, live))
             data["enabled"] = enabled
-            manifest_file.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            temp_manifest = manifest_file.with_suffix(".json.tmp")
+            temp_manifest.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+            temp_manifest.replace(manifest_file)
             self.status.set(("Attivato: " if enabled else "Disattivato: ") + data["name"])
             self.refresh_packages()
         except Exception as exc:
-            messagebox.showerror(APP_NAME, f"Operazione non completata: {exc}")
+            for moved_path, original_path in reversed(moved):
+                try:
+                    original_path.parent.mkdir(parents=True, exist_ok=True)
+                    if moved_path.exists() and not original_path.exists():
+                        shutil.move(str(moved_path), str(original_path))
+                except OSError:
+                    pass
+            messagebox.showerror(APP_NAME, f"Operazione non completata; ripristino automatico tentato: {exc}")
 
 
     def verify_selected(self):
