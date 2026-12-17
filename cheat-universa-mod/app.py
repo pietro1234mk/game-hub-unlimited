@@ -13,17 +13,26 @@ from datetime import datetime
 from uuid import uuid4
 
 APP_NAME = "Cheat Universa Mod"
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 DATA_DIR = Path.home() / ".cheat_universa_mod"
 MANIFEST_DIR = DATA_DIR / "packages"
 BACKUP_DIR = DATA_DIR / "backups"
 DISABLED_DIR = DATA_DIR / "disabled"
 
-CHEAT_CATEGORIES = [
-    "God Mode", "Noclip", "Vita infinita", "One-Shot Kill",
-    "Soldi infiniti", "Gemme infinite", "Tempo infinito",
-    "Risorse illimitate", "Sblocca armi", "Sblocca tutto",
+CHEAT_CATALOG = [
+    ("God Mode", "Invulnerabilità; richiede supporto specifico del gioco."),
+    ("Noclip / Attraversa muri", "Attraversamento degli oggetti; richiede supporto specifico."),
+    ("Vita infinita", "HP al massimo; richiede supporto specifico del gioco."),
+    ("One-Shot Kill", "Un colpo elimina un nemico; richiede supporto specifico."),
+    ("Soldi infiniti", "Modifica valuta comune; richiede supporto specifico."),
+    ("Gemme infinite", "Modifica valuta premium; richiede supporto specifico."),
+    ("Tempo infinito", "Pausa o modifica timer; richiede supporto specifico."),
+    ("Risorse illimitate", "Munizioni, mana, energia o stamina; richiede supporto specifico."),
+    ("Auto-Detect Valuta", "Riconoscimento della valuta solo tramite integrazioni documentate del gioco."),
+    ("Sblocca armi", "Sblocco tramite mod consentita e compatibile."),
+    ("Sblocca tutto", "Sblocco tramite mod consentita e compatibile."),
 ]
+CHEAT_CATEGORIES = [item[0] for item in CHEAT_CATALOG]
 
 def steam_game_folders():
     home = Path.home()
@@ -96,10 +105,33 @@ class Manager(tk.Tk):
         self.cheat_dir = tk.StringVar()
         self.status = tk.StringVar(value="Scegli la cartella del gioco: puoi anche rilevare i giochi Steam.")
         self.package_rows = []
+        self._configure_theme()
         self._build()
         self.refresh_packages()
 
+    def _configure_theme(self):
+        # Tema ttk uniforme per ridurre differenze visive tra Windows, macOS e Linux
+        # e sostituire gli accenti rosa/di sistema con uno stile neutro.
+        style = ttk.Style(self)
+        try:
+            if "clam" in style.theme_names():
+                style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure("TFrame", background="#f3f5f8")
+        style.configure("TLabel", background="#f3f5f8", foreground="#202938")
+        style.configure("TLabelframe", background="#f3f5f8", bordercolor="#cbd3df")
+        style.configure("TLabelframe.Label", background="#f3f5f8", foreground="#202938", font=("TkDefaultFont", 9, "bold"))
+        style.configure("TButton", padding=(9, 6), background="#e3e9f2", foreground="#172033")
+        style.map("TButton", background=[("active", "#d2dceb"), ("pressed", "#c5d2e4")])
+        style.configure("TEntry", fieldbackground="#ffffff", foreground="#202938")
+        style.configure("TCombobox", fieldbackground="#ffffff", background="#e3e9f2", foreground="#202938")
+        style.configure("Treeview", background="#ffffff", fieldbackground="#ffffff", foreground="#202938", rowheight=25)
+        style.configure("Treeview.Heading", background="#e3e9f2", foreground="#172033", font=("TkDefaultFont", 9, "bold"))
+        style.configure("Vertical.TScrollbar", background="#e3e9f2", troughcolor="#f3f5f8", arrowcolor="#334155")
+
     def _build(self):
+        self.configure(background="#f3f5f8")
         root = ttk.Frame(self, padding=14)
         root.pack(fill="both", expand=True)
         ttk.Label(root, text=APP_NAME, font=("Segoe UI", 22, "bold")).pack(anchor="w")
@@ -144,12 +176,20 @@ class Manager(tk.Tk):
         ttk.Button(controls, text="DISINSTALLA", command=self.uninstall_selected).pack(side="left", padx=4)
         ttk.Button(controls, text="VERIFICA FILE", command=self.verify_selected).pack(side="left", padx=4)
 
-        info = ttk.LabelFrame(root, text="Categorie cheat", padding=8)
+        info = ttk.LabelFrame(root, text="Catalogo cheat integrato", padding=8)
         info.pack(fill="x", pady=5)
-        ttk.Label(info, text=" • ".join(CHEAT_CATEGORIES), wraplength=950).pack(anchor="w")
-        ttk.Label(info, text=("I cheat devono essere pacchetti specifici per quel gioco e per il relativo loader. "
-                              "Questa app installa e organizza i file: non crea cheat universali e non modifica la memoria del gioco."),
-                  foreground="#8a5a00", wraplength=950).pack(anchor="w", pady=(5, 0))
+        catalog = ttk.Treeview(info, columns=("effect", "support"), show="headings", height=5)
+        catalog.heading("effect", text="Cheat / funzione")
+        catalog.heading("support", text="Descrizione e compatibilità")
+        catalog.column("effect", width=190, minwidth=150, stretch=False)
+        catalog.column("support", width=760, minwidth=350, stretch=True)
+        for cheat_name, description in CHEAT_CATALOG:
+            catalog.insert("", "end", values=(cheat_name, description))
+        catalog.pack(fill="x", expand=True)
+        ttk.Label(info, text=("Catalogo incluso nell'app: le voci sono integrate come catalogo, non come trainer già attivi. "
+                              "Per attivare un effetto serve un pacchetto/mod specifico e compatibile con quel gioco e la sua versione. "
+                              "Nessuna app può garantire che ogni mod funzioni su ogni gioco."),
+                  foreground="#805600", wraplength=950).pack(anchor="w", pady=(6, 0))
         ttk.Label(root, textvariable=self.status, wraplength=980).pack(anchor="w", pady=(6, 0))
 
     def _path_row(self, parent, label, variable, command):
