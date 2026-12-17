@@ -150,13 +150,12 @@ class Manager(tk.Tk):
             self.cheat_list.insert("end", f"[{'OFF' if disabled else 'ON'}] {name}")
 
     def toggle_selected(self):
-        selection = self.mod_list.curselection()
-        rows = self.mod_rows
-        folder = self.mod_dir.get()
-        if not selection:
+        if self.focus_get() == self.cheat_list:
             selection = self.cheat_list.curselection()
             rows = self.cheat_rows
-            folder = self.cheat_dir.get()
+        else:
+            selection = self.mod_list.curselection()
+            rows = self.mod_rows
         if not selection:
             messagebox.showinfo(APP_NAME, "Seleziona prima un pacchetto nella lista mod o cheat.")
             return
