@@ -91,6 +91,37 @@ app.whenReady().then(() => {
     await fs.copyFile(sourcePath, target);
     return { name: path.basename(target), size: stat.size };
   });
+  ipcMain.handle('choose-mod-files', async () => {
+    const choice = await dialog.showOpenDialog({
+      title: 'Scegli gli archivi delle mod',
+      buttonLabel: 'Importa nella libreria',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Archivi mod', extensions: ['zip', '7z', 'rar'] }]
+    });
+    if (choice.canceled || !choice.filePaths.length) return { canceled: true, imported: [], errors: [] };
+    await ensureModsDirectory();
+    const imported = [], errors = [];
+    for (const sourcePath of choice.filePaths) {
+      try {
+        const ext = path.extname(sourcePath).toLowerCase();
+        if (!MOD_EXTENSIONS.has(ext)) throw new Error('Formato non supportato.');
+        const stat = await fs.stat(sourcePath);
+        if (!stat.isFile() || stat.size <= 0 || stat.size > MAX_MOD_BYTES) throw new Error('File vuoto o superiore a 500 MB.');
+        const name = safeModName(path.basename(sourcePath));
+        if (path.resolve(path.join(modsDirectory(), name)) === path.resolve(sourcePath)) throw new Error('File già presente nella libreria.');
+        let target = path.join(modsDirectory(), name), n = 1;
+        while (true) {
+          try { await fs.access(target); target = path.join(modsDirectory(), path.parse(name).name + '-' + n++ + ext); }
+          catch { break; }
+        }
+        await fs.copyFile(sourcePath, target);
+        imported.push({ name: path.basename(target), size: stat.size });
+      } catch (error) {
+        errors.push({ file: path.basename(sourcePath), message: error.message || 'Importazione non riuscita.' });
+      }
+    }
+    return { canceled: false, imported, errors };
+  });
   ipcMain.handle('list-mods', async () => {
     await ensureModsDirectory();
     const entries = await fs.readdir(modsDirectory(), { withFileTypes: true });
