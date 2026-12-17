@@ -218,15 +218,19 @@
     choose.onclick = () => showGame(q);
     card.append(title, desc, choose); root.append(card);
     try {
-      const response = await fetch('https://store.steampowered.com/api/storesearch/?term=' + encodeURIComponent(q) + '&l=italian&cc=it');
-      if (response.ok) { const data = await response.json(); (data.items || []).slice(0,5).forEach(item => {
+      if (!window.gameHub?.searchSteamGames) throw new Error('Ricerca Steam desktop non disponibile: aggiorna GAME HUB.');
+      const items = await window.gameHub.searchSteamGames(q);
+      items.slice(0,5).forEach(item => {
         const c = document.createElement('article'); c.className = 'card';
         const h = document.createElement('h3'); h.textContent = item.name;
-        const p = document.createElement('p'); p.textContent = 'Risultato del catalogo Steam.';
+        const p = document.createElement('p'); p.textContent = 'Risultato del catalogo Steam · AppID ' + item.id;
         const b = document.createElement('button'); b.className = 'primary'; b.textContent = 'SELEZIONA'; b.onclick = () => showGame(item.name);
         c.append(h,p,b); root.append(c);
-      }); }
-    } catch {}
+      });
+      if (!items.length) { const empty = document.createElement('p'); empty.textContent = 'Nessun gioco trovato su Steam.'; root.append(empty); }
+    } catch (error) {
+      const message = document.createElement('p'); message.textContent = error.message || 'Ricerca Steam non riuscita.'; root.append(message);
+    }
   }
   function showGame(name) { pickedGame = name; $('cheatPickedTitle').textContent = 'Cheat · ' + name; $('cheatCatalogue').hidden = false; $('cheatShowButton').click(); }
   $('cheatPickerSearch').addEventListener('click', searchPicker);
