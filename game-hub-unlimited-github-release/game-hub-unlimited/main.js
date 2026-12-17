@@ -114,7 +114,7 @@ app.whenReady().then(() => {
     const term = String(query || '').trim().slice(0, 120);
     if (!term) return [];
     const headers = { 'User-Agent': 'Game-Hub-Unlimited/1.0' };
-    if (/^\\d+$/.test(term)) {
+    if (/^\d+$/.test(term)) {
       const detailsResponse = await net.fetch('https://store.steampowered.com/api/appdetails?appids=' + encodeURIComponent(term) + '&l=italian', { headers });
       if (detailsResponse.ok) {
         const details = await detailsResponse.json();
