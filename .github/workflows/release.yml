@@ -50,6 +50,12 @@ jobs:
       - name: Installa dipendenze
         working-directory: game-hub-unlimited-github-release/game-hub-unlimited
         run: npm install
+      - name: Controlla la sintassi JavaScript
+        working-directory: game-hub-unlimited-github-release/game-hub-unlimited
+        run: |
+          node --check main.js
+          node --check preload.js
+          node --check steam-tools.js
       - name: Compila l'app
         working-directory: game-hub-unlimited-github-release/game-hub-unlimited
         run: npm run ${{ matrix.script }}
