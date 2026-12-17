@@ -41,8 +41,8 @@ def steam_game_folders():
         if vdf.is_file():
             try:
                 content = vdf.read_text(encoding="utf-8", errors="ignore")
-                for raw in re.findall(r'"path"\\s+"([^"]+)"', content):
-                    library = Path(raw.replace("\\\\", "/"))
+                for raw in re.findall(r'"path"\s+"([^"]+)"', content):
+                    library = Path(raw.replace("\\", "/"))
                     common_dirs.add(library / "steamapps" / "common")
             except OSError:
                 pass
