@@ -10,7 +10,7 @@ from datetime import datetime
 from uuid import uuid4
 
 APP_NAME = "Cheat Universa Mod"
-APP_VERSION = "1.0.1"
+APP_VERSION = "1.0.2"
 DATA_DIR = Path.home() / ".cheat_universa_mod"
 MANIFEST_DIR = DATA_DIR / "packages"
 BACKUP_DIR = DATA_DIR / "backups"
@@ -85,7 +85,7 @@ class Manager(tk.Tk):
         root = ttk.Frame(self, padding=14)
         root.pack(fill="both", expand=True)
         ttk.Label(root, text=APP_NAME, font=("Segoe UI", 22, "bold")).pack(anchor="w")
-        ttk.Label(root, text="Installazione automatica di pacchetti ZIP, backup e gestione ON/OFF.",
+        ttk.Label(root, text="Installazione ZIP, backup, gestione ON/OFF e verifica dei file installati.",
                   foreground="#666").pack(anchor="w", pady=(0, 10))
 
         detect = ttk.LabelFrame(root, text="Rilevamento giochi Steam", padding=8)
@@ -122,6 +122,7 @@ class Manager(tk.Tk):
         ttk.Button(controls, text="ACCENDI", command=lambda: self.set_enabled(True)).pack(side="left", padx=4)
         ttk.Button(controls, text="SPEGNI", command=lambda: self.set_enabled(False)).pack(side="left", padx=4)
         ttk.Button(controls, text="DISINSTALLA", command=self.uninstall_selected).pack(side="left", padx=4)
+        ttk.Button(controls, text="VERIFICA FILE", command=self.verify_selected).pack(side="left", padx=4)
 
         info = ttk.LabelFrame(root, text="Categorie cheat", padding=8)
         info.pack(fill="x", pady=5)
@@ -314,6 +315,30 @@ class Manager(tk.Tk):
             self.refresh_packages()
         except Exception as exc:
             messagebox.showerror(APP_NAME, f"Operazione non completata: {exc}")
+
+
+    def verify_selected(self):
+        selected = self.selected_package()
+        if not selected:
+            return
+        manifest_file, data = selected
+        target = Path(data.get("target", ""))
+        missing = []
+        present = 0
+        for item in data.get("entries", []):
+            rel = Path(item.get("relative", ""))
+            live = target / rel
+            parked = DISABLED_DIR / data.get("id", "") / rel
+            if live.is_file() or parked.is_file():
+                present += 1
+            else:
+                missing.append(str(rel))
+        if missing:
+            messagebox.showwarning(APP_NAME, "Controllo file: " + str(present) + " presenti, " + str(len(missing)) + " mancanti.\\n" + "\\n".join(missing[:15]))
+            self.status.set("Verifica completata: file mancanti rilevati.")
+        else:
+            messagebox.showinfo(APP_NAME, "Tutti i " + str(present) + " file registrati sono presenti. Questo controllo non garantisce la compatibilità con il gioco.")
+            self.status.set("Verifica dei file completata.")
 
     def uninstall_selected(self):
         selected = self.selected_package()
