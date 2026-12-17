@@ -20,12 +20,6 @@ jobs:
           - os: ubuntu-22.04
             label: Linux x64
             artifact: CheatUniversaMod-Linux-x64
-          - os: macos-13
-            label: macOS Intel
-            artifact: CheatUniversaMod-macOS-Intel
-          - os: macos-14
-            label: macOS Apple Silicon
-            artifact: CheatUniversaMod-macOS-AppleSilicon
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
