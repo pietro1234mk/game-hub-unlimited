@@ -7,6 +7,9 @@ on:
       - "cheat-universa-mod/**"
       - ".github/workflows/build-cheat-universa-mod.yml"
 
+permissions:
+  contents: write
+
 jobs:
   package:
     name: Build ${{ matrix.label }}
@@ -38,3 +41,33 @@ jobs:
           name: ${{ matrix.artifact }}
           path: dist/*
           if-no-files-found: error
+
+  publish-release:
+    name: Publish Cheat Universa Mod 1.0.4 release
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows and Linux builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: CheatUniversaMod-*
+          path: release
+          merge-multiple: true
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: cheat-universa-mod-v1.0.4
+          name: Cheat Universa Mod 1.0.4
+          target_commitish: main
+          body: |
+            Cheat Universa Mod 1.0.4
+
+            Build disponibili:
+            - Windows 10/11 x64
+            - Linux x64
+
+            macOS non è supportato.
+          files: release/*
+          draft: false
+          prerelease: false
