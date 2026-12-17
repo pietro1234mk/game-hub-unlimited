@@ -1,0 +1,29 @@
+name: Build Cheat Universa Mod
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cheat-universa-mod/**"
+      - ".github/workflows/build-cheat-universa-mod.yml"
+jobs:
+  package:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check Python syntax
+        run: python -m py_compile cheat-universa-mod/app.py
+      - name: Build standalone executable
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          pyinstaller --onefile --windowed --name CheatUniversaMod cheat-universa-mod/app.py
+      - name: Upload executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: CheatUniversaMod-${{ runner.os }}
+          path: dist/*
