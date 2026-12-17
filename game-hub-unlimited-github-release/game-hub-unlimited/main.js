@@ -113,8 +113,19 @@ app.whenReady().then(() => {
   ipcMain.handle('search-steam-games', async (_event, query) => {
     const term = String(query || '').trim().slice(0, 120);
     if (!term) return [];
+    const headers = { 'User-Agent': 'Game-Hub-Unlimited/1.0' };
+    if (/^\\d+$/.test(term)) {
+      const detailsResponse = await net.fetch('https://store.steampowered.com/api/appdetails?appids=' + encodeURIComponent(term) + '&l=italian', { headers });
+      if (detailsResponse.ok) {
+        const details = await detailsResponse.json();
+        const appDetails = details[term];
+        if (appDetails && appDetails.success && appDetails.data) {
+          return [{ id: term, name: String(appDetails.data.name || ('Steam App ' + term)), url: 'https://store.steampowered.com/app/' + encodeURIComponent(term) + '/' }];
+        }
+      }
+    }
     const url = 'https://store.steampowered.com/api/storesearch/?term=' + encodeURIComponent(term) + '&l=italian&cc=it';
-    const response = await net.fetch(url, { headers: { 'User-Agent': 'Game-Hub-Unlimited/1.0' } });
+    const response = await net.fetch(url, { headers });
     if (!response.ok) throw new Error('Steam non disponibile (HTTP ' + response.status + ').');
     const data = await response.json();
     return (Array.isArray(data.items) ? data.items : []).slice(0, 20).map(item => ({
