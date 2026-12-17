@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 contextBridge.exposeInMainWorld('gameHub', {
   importMod: (file) => ipcRenderer.invoke('import-mod', webUtils.getPathForFile(file)),
+  chooseModFiles: () => ipcRenderer.invoke('choose-mod-files'),
   listMods: () => ipcRenderer.invoke('list-mods'),
   removeMod: (name) => ipcRenderer.invoke('remove-mod', name),
   installMod: (name, appId) => ipcRenderer.invoke('install-mod', name, appId),
