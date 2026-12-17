@@ -2,30 +2,34 @@
 
 Gestore desktop esterno per organizzare mod e pacchetti cheat in cartelle di gioco supportate da un mod loader.
 
-## Funzioni della prima versione
+## Funzioni
 - Selezione separata delle cartelle di gioco per mod e pacchetti cheat.
 - Importazione di pacchetti come cartelle.
-- Interruttori ON/OFF: attivano o disattivano un pacchetto rinominando la sua cartella con il suffisso `.disabled`.
-- Categorie cheat: God Mode, Noclip, Vita infinita, One-Shot Kill, Soldi infiniti, Gemme infinite, Tempo infinito, Risorse illimitate, Auto-Detect valuta, Sblocca armi e Sblocca tutto.
-- Nessun trainer universale, scansione memoria, injection o aggiramento anti-cheat.
+- Interruttori ON/OFF per i pacchetti importati.
+- Catalogo: God Mode, Noclip, Vita infinita, One-Shot Kill, Soldi infiniti, Gemme infinite, Tempo infinito, Risorse illimitate, Auto-Detect valuta, Sblocca armi e Sblocca tutto.
 
-## Requisiti
+## Sistemi supportati e build
+La pipeline GitHub Actions prepara eseguibili separati per:
+- Windows 10/11 a 64 bit (x64).
+- Linux a 64 bit (x86_64, runner Ubuntu 22.04).
+- macOS Intel (x86_64) e Apple Silicon (arm64).
+
+Gli eseguibili PyInstaller sono autonomi e non richiedono Python installato. Le build Linux/macOS sono specifiche per il relativo sistema operativo: non esiste un unico file eseguibile valido per tutti i sistemi. La compatibilità con versioni molto vecchie, distribuzioni Linux con librerie di sistema datate e configurazioni particolari non è garantita.
+
+## Avvio da sorgente
 - Python 3.10 o successivo.
-- Tkinter (normalmente incluso nelle installazioni standard di Python).
-- Windows, Linux o macOS.
-
-## Avvio
+- Tkinter.
 ```bash
 python app.py
 ```
 
-## Come funziona davvero
-1. Avvia l'app e seleziona la cartella di destinazione che il mod loader del gioco usa per le mod.
+## Come funziona
+1. Seleziona la cartella di destinazione usata dal mod loader del gioco.
 2. Importa una cartella mod già compatibile con quel gioco e quel loader.
-3. Usa ON/OFF per rinominare la cartella in `.disabled` o ripristinarne il nome.
+3. Usa ON/OFF per gestire il pacchetto.
 4. Per i pacchetti cheat, seleziona la cartella specifica prevista dal plugin/mod loader e importa un pacchetto compatibile.
 
-**Importante:** il programma non può trasformare un cheat incompatibile in uno funzionante. Le categorie sono un catalogo organizzativo: un effetto si attiva solo se il gioco e un pacchetto mod/cheat compatibile lo implementano. Non usare mod in multiplayer o con anti-cheat se non sono esplicitamente consentite. Fai un backup dei salvataggi prima di installare mod.
+**Importante:** il programma non può rendere universale un cheat incompatibile. Le categorie sono un catalogo organizzativo: un effetto funziona solo se il gioco e un pacchetto compatibile lo implementano. Non usare mod in multiplayer o con anti-cheat se non sono esplicitamente consentite. Fai un backup dei salvataggi prima di installare mod.
 
 ## Limiti
-Questa è una prima versione funzionante del gestore di cartelle. Non rileva automaticamente tutti i giochi, non crea cheat dal nulla e non promette compatibilità universale. Il suffisso `.disabled` è rispettato solo dai mod loader che ignorano le cartelle con quel suffisso; in caso contrario, sposta manualmente i pacchetti disattivati fuori dalla cartella caricata dal gioco.
+Questa versione gestisce cartelle e pacchetti: non rileva automaticamente tutti i giochi, non crea cheat dal nulla e non promette compatibilità universale con ogni gioco. Il suffisso `.disabled` funziona solo con mod loader che ignorano le cartelle con quel suffisso.
