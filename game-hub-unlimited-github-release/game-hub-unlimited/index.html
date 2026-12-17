@@ -45,7 +45,20 @@ const cheats=[
 function switchTab(tab){activeTab=tab;$('gameDetail').hidden=true;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!==tab);if(tab==='mods')loadMods();if(tab==='cheats')renderCheats();if(tab==='favs')renderFavs()}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 function makeCard({title,tag,description,buttonText,onButton,secondaryText,onSecondary}){const el=document.createElement('article');el.className='card';const badge=document.createElement('span');badge.className='tag';badge.textContent=tag;const h=document.createElement('h3');h.textContent=title;const p=document.createElement('p');p.textContent=description;const a=document.createElement('div');a.className='actions';const b=document.createElement('button');b.className='primary';b.textContent=buttonText;b.onclick=onButton;a.append(b);if(secondaryText){const s=document.createElement('button');s.textContent=secondaryText;s.onclick=onSecondary;a.append(s)}el.append(badge,h,p,a);return el}
-async function searchGames(){const q=$('query').value.trim();if(!q){$('gameStatus').textContent='Scrivi il nome di un gioco.';return}$('gameStatus').textContent='Ricerca nel catalogo Steam…';$('gameResults').replaceChildren();try{const r=await fetch('https://store.steampowered.com/api/storesearch/?term='+encodeURIComponent(q)+'&l=italian&cc=it');if(!r.ok)throw Error();const d=await r.json();games=(d.items||[]).map(x=>({id:String(x.id),name:x.name,url:'https://store.steampowered.com/app/'+x.id+'/'}));$('gameStatus').textContent='Trovati '+games.length+' giochi. I risultati sono mostrati dentro l’app.';renderGames()}catch{$('gameStatus').textContent='Ricerca non riuscita: controlla la connessione e riprova.'}}
+async function searchGames(){
+  const q=$('query').value.trim();
+  if(!q){$('gameStatus').textContent='Scrivi il nome di un gioco.';return}
+  $('gameStatus').textContent='Ricerca nel catalogo Steam…';
+  $('gameResults').replaceChildren();
+  try{
+    if(!window.gameHub?.searchSteamGames) throw new Error('Aggiorna GAME HUB: ricerca Steam desktop non disponibile.');
+    games=await window.gameHub.searchSteamGames(q);
+    $('gameStatus').textContent='Trovati '+games.length+' giochi. I risultati sono mostrati qui nell’app.';
+    renderGames();
+  }catch(error){
+    $('gameStatus').textContent='Ricerca non riuscita: '+(error.message||'controlla la connessione e riprova.');
+  }
+}
 function renderGames(){const root=$('gameResults');root.replaceChildren();if(!games.length){root.innerHTML='<div class="empty">Nessun risultato. Prova un altro nome.</div>';return}games.forEach(g=>root.append(makeCard({title:g.name,tag:'Catalogo Steam',description:'Apri la scheda del gioco per trovare mod e trucchi compatibili.',buttonText:favorites.includes(g.id)?'★ Nei preferiti':'☆ Aggiungi ai preferiti',onButton:()=>{favorites=favorites.includes(g.id)?favorites.filter(x=>x!==g.id):[...favorites,g.id];localStorage.setItem('ghu-favs',JSON.stringify(favorites));renderGames()},secondaryText:'Entra',onSecondary:()=>openGame(g)})))}
 async function renderBatmanModControls(root,g){
   const intro=document.createElement('div');intro.className='cheat-intro';
