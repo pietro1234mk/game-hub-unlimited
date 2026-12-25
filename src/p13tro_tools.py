@@ -1,15 +1,37 @@
 #!/usr/bin/env python3
-"""P13TRO1234 TOOLS — cross-platform game and mod library (safe, user-controlled)."""
+"""GAME HUB UNLIMITED 1.0.0.0.5 — Windows/Linux game, mod and tool hub."""
 from __future__ import annotations
-import json, os, shutil, subprocess, sys, zipfile
+import json, os, re, shutil, subprocess, sys, webbrowser, zipfile, stat
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-APP = "P13TRO1234 TOOLS"
-DATA = Path.home() / ".p13tro1234-tools"
-BACKUPS = DATA / "backups"
+APP = "GAME HUB UNLIMITED"
+VERSION = "1.0.0.0.5"
+DATA = Path.home() / ".game-hub-unlimited"
 MANIFEST = DATA / "mods.json"
+MAX_ZIP_BYTES = 500 * 1024 * 1024
+
+# Official home pages. External applications remain independently licensed.
+TOOLS = [
+    ("WeMod", "Cheat app", "Freemium", "https://www.wemod.com/", "Trainer catalog; some functions require a paid plan."),
+    ("PLITCH", "Cheat app", "Freemium", "https://www.plitch.com/", "Game trainers; catalog and features depend on subscription."),
+    ("Cheat Engine", "Cheat app", "Free / open source", "https://www.cheatengine.org/", "Advanced memory editor; use only with offline games you own."),
+    ("FLiNG Trainers", "Cheat app", "Free (where offered)", "https://flingtrainer.com/", "Independent game-specific trainers; check each download."),
+    ("Cheat Happens / Aurora", "Cheat app", "Freemium", "https://www.cheathappens.com/", "Trainer platform with free and paid content."),
+    ("GameBuff", "Cheat app", "Freemium", "https://www.gamebuff.cn/", "Game-specific trainer platform; check current terms."),
+    ("Nexus Mods", "Mod manager / catalog", "Free / optional paid", "https://www.nexusmods.com/", "Mod catalog; premium membership is optional."),
+    ("Vortex", "Mod manager", "Free", "https://www.nexusmods.com/about/vortex/", "Nexus Mods manager for supported games."),
+    ("Mod Organizer 2", "Mod manager", "Free / open source", "https://www.modorganizer.org/", "Profile-based mod manager for supported games."),
+    ("Thunderstore", "Mod catalog", "Free", "https://thunderstore.io/", "Community mod catalog for supported games."),
+    ("r2modman", "Mod manager", "Free / open source", "https://github.com/ebkr/r2modmanPlus", "Mod manager for supported Thunderstore games."),
+    ("CurseForge", "Mod manager / catalog", "Free", "https://www.curseforge.com/", "Mods and modpacks for supported games."),
+    ("Steam Workshop", "Mod platform", "Free", "https://steamcommunity.com/workshop/", "Official Steam community workshop."),
+    ("GameBanana", "Mod catalog", "Free", "https://gamebanana.com/", "Community mods, skins and resources."),
+    ("Mod DB", "Mod catalog", "Free", "https://www.moddb.com/", "Community game modifications."),
+    ("RetroArch", "Emulator / cheats", "Free / open source", "https://www.retroarch.com/", "Emulation frontend with supported cheat-file workflows."),
+    ("Lua", "Scripting", "Free / open source", "https://www.lua.org/", "Lua language reference; scripts are stored locally by this app."),
+]
 
 def steam_roots():
     candidates = []
@@ -27,7 +49,6 @@ def libraries(root):
     found = [root]
     vdf = root / "steamapps/libraryfolders.vdf"
     if vdf.exists():
-        import re
         try:
             for raw in re.findall(r'"path"\s+"([^"]+)"', vdf.read_text(errors="ignore")):
                 p = Path(raw.replace("\\\\", "\\"))
@@ -36,137 +57,353 @@ def libraries(root):
     return found
 
 def load_manifest():
-    try: return json.loads(MANIFEST.read_text())
-    except (OSError, ValueError): return {}
+    try:
+        data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 def save_manifest(data):
     DATA.mkdir(parents=True, exist_ok=True)
-    MANIFEST.write_text(json.dumps(data, indent=2))
+    temp = MANIFEST.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    temp.replace(MANIFEST)
 
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title(APP); self.geometry("900x600"); self.minsize(720, 480)
-        self.games = {}; self.mods = load_manifest()
-        self._ui(); self.scan_games(); self.refresh_mods()
+        self.title(f"{APP}  •  {VERSION}")
+        self.geometry("1120x760")
+        self.minsize(850, 600)
+        self.configure(bg="#10101b")
+        self.games = {}
+        self.mods = load_manifest()
+        self.filtered_tools = list(TOOLS)
+        self._style()
+        self._ui()
+        self.scan_games()
+        self.refresh_mods()
+        self.refresh_lua()
+
+    def _style(self):
+        s = ttk.Style(self)
+        try: s.theme_use("clam")
+        except tk.TclError: pass
+        s.configure(".", font=("Segoe UI", 10), background="#171727", foreground="#eeeeff")
+        s.configure("TFrame", background="#171727")
+        s.configure("Header.TFrame", background="#10101b")
+        s.configure("TLabel", background="#171727", foreground="#eeeeff")
+        s.configure("Title.TLabel", background="#10101b", foreground="#ffffff", font=("Segoe UI", 22, "bold"))
+        s.configure("Sub.TLabel", background="#10101b", foreground="#aaa8c7")
+        s.configure("TButton", background="#6338c7", foreground="#ffffff", padding=(12, 8), borderwidth=0)
+        s.map("TButton", background=[("active", "#8057ec"), ("disabled", "#39364a")])
+        s.configure("TNotebook", background="#10101b", borderwidth=0)
+        s.configure("TNotebook.Tab", background="#24243a", foreground="#d8d5f2", padding=(16, 10))
+        s.map("TNotebook.Tab", background=[("selected", "#6338c7")], foreground=[("selected", "#ffffff")])
+        s.configure("Treeview", background="#1c1c30", fieldbackground="#1c1c30", foreground="#eeeeff", rowheight=28)
+        s.configure("Treeview.Heading", background="#30304b", foreground="#ffffff", font=("Segoe UI", 9, "bold"))
+        s.configure("TEntry", fieldbackground="#24243a", foreground="#ffffff")
+        s.configure("TCombobox", fieldbackground="#24243a", foreground="#ffffff")
+        s.configure("TLabelframe", background="#171727", foreground="#c9b8ff")
+        s.configure("TLabelframe.Label", background="#171727", foreground="#c9b8ff")
 
     def _ui(self):
-        style = ttk.Style(self)
-        try: style.theme_use("clam")
-        except tk.TclError: pass
-        header = ttk.Frame(self, padding=14); header.pack(fill="x")
-        ttk.Label(header, text=APP, font=("TkDefaultFont", 20, "bold")).pack(side="left")
-        ttk.Label(header, text="Windows • Linux • gratuito", foreground="#16834a").pack(side="right")
-        tabs = ttk.Notebook(self); tabs.pack(fill="both", expand=True, padx=12, pady=8)
-        self.games_tab = ttk.Frame(tabs, padding=12); self.mods_tab = ttk.Frame(tabs, padding=12)
-        self.lua_tab = ttk.Frame(tabs, padding=12)
-        tabs.add(self.games_tab, text="Giochi Steam"); tabs.add(self.mods_tab, text="Mod manager")
-        tabs.add(self.lua_tab, text="Lua tools")
-        self.game_list = tk.Listbox(self.games_tab, height=18)
-        self.game_list.pack(fill="both", expand=True)
-        bar = ttk.Frame(self.games_tab); bar.pack(fill="x", pady=8)
-        ttk.Button(bar, text="Rileva giochi", command=self.scan_games).pack(side="left")
-        ttk.Button(bar, text="Apri cartella gioco", command=self.open_game).pack(side="left", padx=8)
-        ttk.Label(self.mods_tab, text="Seleziona un gioco, poi importa un archivio ZIP. I file esistenti non vengono sovrascritti.").pack(anchor="w", pady=5)
-        self.mod_list = tk.Listbox(self.mods_tab, height=15); self.mod_list.pack(fill="both", expand=True)
-        bar = ttk.Frame(self.mods_tab); bar.pack(fill="x", pady=8)
-        ttk.Button(bar, text="Importa ZIP", command=self.install_zip).pack(side="left")
-        ttk.Button(bar, text="Apri cartella", command=self.open_selected_mod).pack(side="left", padx=6)
-        ttk.Button(bar, text="Disinstalla mod", command=self.uninstall_mod).pack(side="left")
-        ttk.Label(self.lua_tab, text="Libreria Lua: importa e conserva script per giochi che supportano ufficialmente Lua/modding.").pack(anchor="w", pady=6)
-        ttk.Button(self.lua_tab, text="Importa script Lua", command=self.import_lua).pack(anchor="w")
-        self.lua_list = tk.Listbox(self.lua_tab); self.lua_list.pack(fill="both", expand=True, pady=8)
-        ttk.Label(self, text="Nota: compatibilità e caricamento delle mod dipendono dal singolo gioco. Nessuno sblocco di giochi o aggiramento DRM.", padding=8).pack(fill="x")
+        header = ttk.Frame(self, style="Header.TFrame", padding=(20, 18))
+        header.pack(fill="x")
+        ttk.Label(header, text="GAME HUB UNLIMITED", style="Title.TLabel").pack(side="left")
+        ttk.Label(header, text=f"VERSIONE {VERSION}  •  WINDOWS / LINUX  •  HUB GRATUITO",
+                  style="Sub.TLabel").pack(side="right", pady=8)
+        ttk.Label(self, text="CHEAT HUB  •  MOD MANAGER  •  GAME LIBRARY  •  TOOLBOX",
+                  style="Sub.TLabel").pack(anchor="w", padx=22, pady=(0, 10))
+
+        tabs = ttk.Notebook(self)
+        tabs.pack(fill="both", expand=True, padx=16, pady=(0, 12))
+        self.games_tab = ttk.Frame(tabs, padding=14)
+        self.mods_tab = ttk.Frame(tabs, padding=14)
+        self.cheats_tab = ttk.Frame(tabs, padding=14)
+        self.tools_tab = ttk.Frame(tabs, padding=14)
+        self.lua_tab = ttk.Frame(tabs, padding=14)
+        tabs.add(self.games_tab, text="  GIOCHI  ")
+        tabs.add(self.mods_tab, text="  MOD MANAGER  ")
+        tabs.add(self.cheats_tab, text="  CHEAT HUB  ")
+        tabs.add(self.tools_tab, text="  TUTTI I TOOLS  ")
+        tabs.add(self.lua_tab, text="  LUA TOOLS  ")
+        self._games_ui()
+        self._mods_ui()
+        self._cheats_ui()
+        self._tools_ui()
+        self._lua_ui()
+        footer = ttk.Label(self, text="Mod e trainer sono specifici per ogni gioco. Usa cheat e trainer solo in single-player/offline. Nessun DRM o anti-cheat viene aggirato.",
+                           style="Sub.TLabel", padding=(16, 8))
+        footer.pack(fill="x")
+
+    def _games_ui(self):
+        ttk.Label(self.games_tab, text="Libreria giochi Steam", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.games_tab, text="Rileva le librerie Steam installate e filtra i giochi per nome.").pack(anchor="w", pady=(3, 10))
+        row = ttk.Frame(self.games_tab); row.pack(fill="x", pady=4)
+        self.game_search = tk.StringVar()
+        ent = ttk.Entry(row, textvariable=self.game_search); ent.pack(side="left", fill="x", expand=True)
+        ent.bind("<KeyRelease>", lambda _e: self.filter_games())
+        ttk.Button(row, text="Rileva giochi", command=self.scan_games).pack(side="left", padx=8)
+        self.game_list = tk.Listbox(self.games_tab, bg="#1c1c30", fg="#f0edff", selectbackground="#6338c7",
+                                    relief="flat", highlightthickness=0, font=("Segoe UI", 11))
+        self.game_list.pack(fill="both", expand=True, pady=8)
+        bar = ttk.Frame(self.games_tab); bar.pack(fill="x")
+        ttk.Button(bar, text="Apri cartella gioco", command=self.open_game).pack(side="left")
+        ttk.Button(bar, text="Copia AppID / cerca su Steam", command=self.search_selected_game).pack(side="left", padx=8)
+        self.game_status = ttk.Label(self.games_tab, text=""); self.game_status.pack(anchor="w", pady=6)
+
+    def _mods_ui(self):
+        ttk.Label(self.mods_tab, text="Gestore mod", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.mods_tab, text="Importa ZIP nel gioco selezionato. Backup interno per ACCENDI/SPEGNI; i file esistenti non vengono sovrascritti.",
+                  wraplength=950).pack(anchor="w", pady=(3, 10))
+        self.mod_tree = ttk.Treeview(self.mods_tab, columns=("game", "name", "state", "count"), show="headings")
+        for col, label, width in [("game","Gioco",250),("name","Mod",360),("state","Stato",120),("count","File",80)]:
+            self.mod_tree.heading(col, text=label); self.mod_tree.column(col, width=width, anchor="w")
+        self.mod_tree.pack(fill="both", expand=True, pady=8)
+        bar = ttk.Frame(self.mods_tab); bar.pack(fill="x")
+        ttk.Button(bar, text="IMPORTA ZIP", command=self.install_zip).pack(side="left")
+        ttk.Button(bar, text="ACCENDI / SPEGNI", command=self.toggle_mod).pack(side="left", padx=8)
+        ttk.Button(bar, text="APRI CARTELLA", command=self.open_selected_mod).pack(side="left")
+        ttk.Button(bar, text="DISINSTALLA", command=self.uninstall_mod).pack(side="left", padx=8)
+
+    def _cheats_ui(self):
+        ttk.Label(self.cheats_tab, text="Cheat Center", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.cheats_tab, text="Raccoglie i principali cataloghi di trainer e cheat. Seleziona un servizio per aprire il sito ufficiale.",
+                  wraplength=950).pack(anchor="w", pady=(3, 10))
+        self.cheat_tree = ttk.Treeview(self.cheats_tab, columns=("kind","cost","description"), show="tree headings")
+        self.cheat_tree.heading("#0", text="Applicazione"); self.cheat_tree.column("#0", width=220)
+        self.cheat_tree.heading("kind", text="Categoria"); self.cheat_tree.column("kind", width=170)
+        self.cheat_tree.heading("cost", text="Costo"); self.cheat_tree.column("cost", width=150)
+        self.cheat_tree.heading("description", text="Informazioni"); self.cheat_tree.column("description", width=520)
+        self.cheat_tree.pack(fill="both", expand=True, pady=8)
+        for name, kind, cost, url, desc in TOOLS:
+            if kind == "Cheat app": self.cheat_tree.insert("", "end", iid="cheat_"+str(len(self.cheat_tree.get_children())), text=name, values=(kind,cost,desc), tags=(url,))
+        self.cheat_tree.bind("<Double-1>", self.open_selected_cheat)
+        ttk.Button(self.cheats_tab, text="APRI SERVIZIO SELEZIONATO", command=self.open_selected_cheat).pack(anchor="w")
+        ttk.Label(self.cheats_tab, text="Nota: WeMod, PLITCH e altri servizi possono avere funzioni a pagamento. L'app non li ricrea, non li distribuisce e non rende gratuiti i loro abbonamenti.",
+                  wraplength=950).pack(anchor="w", pady=10)
+
+    def _tools_ui(self):
+        ttk.Label(self.tools_tab, text="Toolbox universale", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.tools_tab, text="Catalogo di mod manager, cataloghi mod, emulatori e strumenti cheat di terze parti.",
+                  ).pack(anchor="w", pady=(3, 10))
+        row = ttk.Frame(self.tools_tab); row.pack(fill="x")
+        self.tool_search = tk.StringVar()
+        e = ttk.Entry(row, textvariable=self.tool_search); e.pack(side="left", fill="x", expand=True)
+        e.bind("<KeyRelease>", lambda _e: self.filter_tools())
+        ttk.Button(row, text="Apri selezionato", command=self.open_selected_tool).pack(side="left", padx=8)
+        self.tool_tree = ttk.Treeview(self.tools_tab, columns=("kind","cost","description"), show="tree headings")
+        self.tool_tree.heading("#0", text="Tool"); self.tool_tree.column("#0", width=210)
+        self.tool_tree.heading("kind", text="Tipo"); self.tool_tree.column("kind", width=190)
+        self.tool_tree.heading("cost", text="Costo"); self.tool_tree.column("cost", width=150)
+        self.tool_tree.heading("description", text="Descrizione"); self.tool_tree.column("description", width=520)
+        self.tool_tree.pack(fill="both", expand=True, pady=10)
+        self.filter_tools()
+
+    def _lua_ui(self):
+        ttk.Label(self.lua_tab, text="Libreria Lua", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.lua_tab, text="Importa e conserva script .lua. Gli script non vengono eseguiti automaticamente.",
+                  ).pack(anchor="w", pady=(3, 10))
+        self.lua_list = tk.Listbox(self.lua_tab, bg="#1c1c30", fg="#f0edff", selectbackground="#6338c7",
+                                   relief="flat", highlightthickness=0, font=("Segoe UI", 11))
+        self.lua_list.pack(fill="both", expand=True, pady=8)
+        ttk.Button(self.lua_tab, text="IMPORTA SCRIPT LUA", command=self.import_lua).pack(anchor="w")
 
     def scan_games(self):
-        self.games.clear(); self.game_list.delete(0, "end")
+        self.games.clear()
         for root in steam_roots():
             for lib in libraries(root):
                 apps = lib / "steamapps"
-                if apps.exists():
-                    for folder in apps.glob("appmanifest_*.acf"):
-                        try:
-                            import re
-                            data = folder.read_text(errors="ignore")
-                            name = re.search(r'"name"\s+"([^"]+)"', data)
-                            appid = re.search(r'"appid"\s+"(\d+)"', data)
-                            if name and appid:
-                                path = apps / "common" / name.group(1)
-                                self.games[name.group(1)] = path
-                        except OSError: pass
-        for name in sorted(self.games): self.game_list.insert("end", name)
-        if not self.games: self.game_list.insert("end", "Nessun gioco trovato: controlla l'installazione di Steam.")
+                if not apps.exists(): continue
+                for manifest in apps.glob("appmanifest_*.acf"):
+                    try:
+                        data = manifest.read_text(errors="ignore")
+                        name = re.search(r'"name"\s+"([^"]+)"', data)
+                        appid = re.search(r'"appid"\s+"(\d+)"', data)
+                        if name and appid:
+                            path = apps / "common" / name.group(1)
+                            self.games[name.group(1)] = {"path": path, "appid": appid.group(1)}
+                    except OSError: pass
+        self.filter_games()
+        self.game_status.config(text=f"Trovati {len(self.games)} giochi nelle librerie Steam." if self.games else
+                                "Nessun gioco trovato. Controlla che Steam sia installato e abbia librerie locali.")
+
+    def filter_games(self):
+        if not hasattr(self, "game_list"): return
+        self.game_list.delete(0, "end")
+        q = self.game_search.get().casefold()
+        for name in sorted(self.games):
+            if q in name.casefold(): self.game_list.insert("end", name)
+
+    def selected_game_name(self):
+        sel = self.game_list.curselection()
+        return self.game_list.get(sel[0]) if sel else None
 
     def selected_game(self):
-        sel = self.game_list.curselection()
-        if not sel: return None
-        name = self.game_list.get(sel[0])
-        return self.games.get(name)
+        name = self.selected_game_name()
+        return self.games.get(name, {}).get("path") if name else None
+
+    def search_selected_game(self):
+        name = self.selected_game_name()
+        if not name: return messagebox.showinfo(APP, "Seleziona prima un gioco.")
+        appid = self.games[name]["appid"]
+        self.clipboard_clear(); self.clipboard_append(appid)
+        webbrowser.open("https://store.steampowered.com/app/" + appid + "/")
+        messagebox.showinfo(APP, f"AppID {appid} copiato. Ho aperto la pagina Steam di {name}.")
 
     def open_path(self, path):
-        if not path or not path.exists(): return messagebox.showwarning(APP, "Cartella non trovata.")
+        if not path or not Path(path).exists(): return messagebox.showwarning(APP, "Percorso non trovato.")
         try:
-            if sys.platform == "win32": os.startfile(path)
-            elif sys.platform == "darwin": subprocess.Popen(["open", str(path)])
-            else: subprocess.Popen(["xdg-open", str(path)])
+            p = str(path)
+            if sys.platform == "win32": os.startfile(p)
+            elif sys.platform == "darwin": subprocess.Popen(["open", p])
+            else: subprocess.Popen(["xdg-open", p])
         except Exception as e: messagebox.showerror(APP, str(e))
 
     def open_game(self): self.open_path(self.selected_game())
 
     def refresh_mods(self):
-        self.mod_list.delete(0, "end")
-        for key, item in self.mods.items():
-            self.mod_list.insert("end", f"{item.get('game','?')} — {item.get('name',key)}")
+        if not hasattr(self, "mod_tree"): return
+        for item in self.mod_tree.get_children(): self.mod_tree.delete(item)
+        for mid, item in self.mods.items():
+            state = "ATTIVA" if item.get("active", True) else "SPENTA"
+            self.mod_tree.insert("", "end", iid=mid, values=(item.get("game","?"), item.get("name",mid), state, len(item.get("files",[]))))
 
     def install_zip(self):
         game = self.selected_game()
-        if not game: return messagebox.showinfo(APP, "Seleziona prima un gioco Steam.")
+        if not game: return messagebox.showinfo(APP, "Seleziona prima un gioco nella scheda GIOCHI.")
         archive = filedialog.askopenfilename(filetypes=[("Archivio ZIP", "*.zip")])
         if not archive: return
+        installed = []
         try:
             with zipfile.ZipFile(archive) as z:
                 entries = [i for i in z.infolist() if not i.is_dir()]
                 if not entries: raise ValueError("Archivio vuoto.")
-                for i in entries:
-                    target = (game / i.filename).resolve()
-                    if game.resolve() not in target.parents: raise ValueError("ZIP non valido: percorso non consentito.")
-                conflicts = [i.filename for i in entries if (game / i.filename).exists()]
+                total = sum(i.file_size for i in entries)
+                if total > MAX_ZIP_BYTES: raise ValueError("Archivio troppo grande (limite 500 MB).")
+                root = game.resolve()
+                for info in entries:
+                    mode = (info.external_attr >> 16) & 0xFFFF
+                    if stat.S_ISLNK(mode): raise ValueError("L'archivio contiene un collegamento simbolico non consentito.")
+                    target = (root / info.filename).resolve()
+                    if target == root or root not in target.parents: raise ValueError("ZIP non valido: percorso non consentito.")
+                conflicts = [i.filename for i in entries if (root / i.filename).exists()]
                 if conflicts: raise FileExistsError("File già presenti: " + ", ".join(conflicts[:5]) + ". Nessun file è stato modificato.")
-                mod_id = str(len(self.mods) + 1) + "-" + Path(archive).stem
-                dest = DATA / "installed" / mod_id
-                dest.mkdir(parents=True, exist_ok=True)
-                installed = []
-                for i in entries:
-                    target = game / i.filename
+                mid = re.sub(r"[^a-zA-Z0-9_-]+", "-", Path(archive).stem).strip("-")[:48] or "mod"
+                base = mid; n = 2
+                while mid in self.mods: mid = f"{base}-{n}"; n += 1
+                for info in entries:
+                    target = (root / info.filename).resolve()
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(i) as src, target.open("xb") as out: shutil.copyfileobj(src, out)
+                    with z.open(info) as src, target.open("xb") as dst: shutil.copyfileobj(src, dst)
                     installed.append(str(target))
-                self.mods[mod_id] = {"name": Path(archive).stem, "game": game.name, "files": installed, "active": True}
+                self.mods[mid] = {"name": Path(archive).stem, "game": game.name, "game_path": str(root),
+                                  "files": installed, "active": True, "disabled_files": []}
                 save_manifest(self.mods); self.refresh_mods()
-                messagebox.showinfo(APP, f"Installati {len(installed)} file. Verifica sempre la compatibilità con il gioco.")
-        except Exception as e: messagebox.showerror(APP, f"Installazione non completata: {e}")
+                messagebox.showinfo(APP, f"Installazione completata: {len(installed)} file. La compatibilità dipende dal gioco.")
+        except Exception as e:
+            for raw in installed:
+                try: Path(raw).unlink(missing_ok=True)
+                except OSError: pass
+            messagebox.showerror(APP, f"Installazione non completata: {e}")
 
     def selected_mod_id(self):
-        sel = self.mod_list.curselection()
-        if not sel: return None
-        return list(self.mods)[sel[0]]
+        sel = self.mod_tree.selection()
+        return sel[0] if sel else None
 
     def open_selected_mod(self):
         mid = self.selected_mod_id()
-        if mid: self.open_path(Path(self.mods[mid]["files"][0]).parent)
+        if mid:
+            files = self.mods[mid].get("files", [])
+            if files: self.open_path(Path(files[0]).parent)
+
+    def toggle_mod(self):
+        mid = self.selected_mod_id()
+        if not mid: return messagebox.showinfo(APP, "Seleziona una mod.")
+        item = self.mods[mid]
+        if item.get("active", True):
+            backup_dir = DATA / "disabled" / mid
+            backup_dir.mkdir(parents=True, exist_ok=True)
+            moved = []
+            try:
+                for index, raw in enumerate(item.get("files", [])):
+                    src = Path(raw)
+                    if not src.is_file(): continue
+                    dest = backup_dir / f"{index}.modfile"
+                    shutil.move(str(src), str(dest))
+                    moved.append((src, dest))
+                item["disabled_files"] = [{"original": str(a), "backup": str(b)} for a,b in moved]
+                item["active"] = False
+                save_manifest(self.mods); self.refresh_mods()
+                messagebox.showinfo(APP, "Mod spenta: i file gestiti sono stati messi nel backup interno.")
+            except Exception as e:
+                for src, dest in reversed(moved):
+                    try:
+                        src.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(dest), str(src))
+                    except OSError: pass
+                messagebox.showerror(APP, f"Non è stato possibile spegnere la mod: {e}")
+        else:
+            pairs = item.get("disabled_files", [])
+            conflicts = [p["original"] for p in pairs if Path(p["original"]).exists()]
+            if conflicts: return messagebox.showerror(APP, "Riattivazione bloccata: esistono già file nelle destinazioni. Nessun file è stato sovrascritto.")
+            restored = []
+            try:
+                for pair in pairs:
+                    src, dest = Path(pair["backup"]), Path(pair["original"])
+                    if not dest.parent.exists(): dest.parent.mkdir(parents=True, exist_ok=True)
+                    if src.exists(): shutil.move(str(src), str(dest)); restored.append((src,dest))
+                item["active"] = True; item["disabled_files"] = []
+                save_manifest(self.mods); self.refresh_mods()
+                messagebox.showinfo(APP, "Mod riaccesa.")
+            except Exception as e:
+                for src, dest in reversed(restored):
+                    try: src.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(dest), str(src))
+                    except OSError: pass
+                messagebox.showerror(APP, f"Riattivazione non completata: {e}")
 
     def uninstall_mod(self):
         mid = self.selected_mod_id()
-        if not mid: return
+        if not mid: return messagebox.showinfo(APP, "Seleziona una mod.")
         item = self.mods[mid]
-        if not messagebox.askyesno(APP, f"Rimuovere i {len(item['files'])} file gestiti da questa mod?"): return
-        for raw in item["files"]:
-            p = Path(raw)
-            try:
-                if p.is_file(): p.unlink()
-            except OSError: pass
+        if not messagebox.askyesno(APP, f"Disinstallare '{item.get('name',mid)}'? Verranno rimossi solo i file registrati dall'app."): return
+        if item.get("active", True):
+            for raw in item.get("files", []):
+                try: Path(raw).unlink(missing_ok=True)
+                except OSError: pass
+        else:
+            for pair in item.get("disabled_files", []):
+                try: Path(pair["backup"]).unlink(missing_ok=True)
+                except (OSError, KeyError): pass
         del self.mods[mid]; save_manifest(self.mods); self.refresh_mods()
-        messagebox.showinfo(APP, "File della mod rimossi. Le cartelle vuote non vengono eliminate.")
+        messagebox.showinfo(APP, "Mod rimossa dall'elenco e file gestiti eliminati.")
+
+    def filter_tools(self):
+        if not hasattr(self, "tool_tree"): return
+        for item in self.tool_tree.get_children(): self.tool_tree.delete(item)
+        q = self.tool_search.get().casefold()
+        self.filtered_tools = [t for t in TOOLS if q in " ".join(t[:3]).casefold() or q in t[4].casefold()]
+        for idx, (name, kind, cost, url, desc) in enumerate(self.filtered_tools):
+            self.tool_tree.insert("", "end", iid=f"tool{idx}", text=name, values=(kind,cost,desc), tags=(url,))
+
+    def open_selected_tool(self):
+        sel = self.tool_tree.selection()
+        if not sel: return messagebox.showinfo(APP, "Seleziona un tool.")
+        url = self.tool_tree.item(sel[0], "tags")
+        if url: webbrowser.open(url[0])
+
+    def open_selected_cheat(self, _event=None):
+        sel = self.cheat_tree.selection()
+        if not sel: return messagebox.showinfo(APP, "Seleziona un'app cheat.")
+        url = self.cheat_tree.item(sel[0], "tags")
+        if url: webbrowser.open(url[0])
+
+    def refresh_lua(self):
+        if not hasattr(self, "lua_list"): return
+        self.lua_list.delete(0, "end")
+        folder = DATA / "lua"
+        if folder.exists():
+            for path in sorted(folder.glob("*.lua")): self.lua_list.insert("end", path.name)
 
     def import_lua(self):
         path = filedialog.askopenfilename(filetypes=[("Script Lua", "*.lua")])
@@ -174,7 +411,8 @@ class App(tk.Tk):
         dest = DATA / "lua"; dest.mkdir(parents=True, exist_ok=True)
         target = dest / Path(path).name
         if target.exists(): return messagebox.showwarning(APP, "Esiste già uno script con questo nome.")
-        shutil.copy2(path, target); self.lua_list.insert("end", target.name)
+        shutil.copy2(path, target); self.refresh_lua()
+        messagebox.showinfo(APP, "Script conservato nella libreria Lua. Non viene eseguito automaticamente.")
 
 if __name__ == "__main__":
     App().mainloop()
