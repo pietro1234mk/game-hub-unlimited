@@ -1,27 +1,31 @@
-# P13TRO1234 TOOLS
+# GAME HUB UNLIMITED 1.0.0.0.5
 
-Applicazione gratuita e open source per **Windows e Linux**. Prima versione pubblicata del progetto: libreria Steam, importazione prudente di mod ZIP e raccolta di script Lua.
+Hub gratuito e open source per **Windows e Linux**. Riunisce in un'unica interfaccia una libreria di giochi Steam, un gestore mod ZIP, un catalogo di cheat app e mod manager di terze parti e una libreria Lua.
 
-## Funzioni disponibili
-- Rilevamento dei giochi installati nelle librerie Steam standard.
-- Apertura della cartella del gioco selezionato.
-- Importazione di mod ZIP nella cartella del gioco.
-- Controllo dei percorsi ZIP e rifiuto dell'installazione se esistono file in conflitto.
-- Elenco delle mod gestite e rimozione dei soli file registrati dall'app.
-- Libreria locale per script Lua.
+## Funzioni
+- Rilevamento dei giochi installati nelle librerie Steam, filtro per nome e apertura cartella.
+- Ricerca rapida del gioco selezionato tramite la sua pagina Steam e copia dell'AppID.
+- Importazione di mod ZIP con controlli anti-percorso-traversal, rifiuto dei collegamenti simbolici, limite archivio di 500 MB e protezione dalla sovrascrittura.
+- Gestione mod con **ACCENDI / SPEGNI**: i file installati vengono spostati in un backup locale quando la mod viene spenta e ripristinati quando viene riaccesa; DISINSTALLA rimuove solo i file registrati.
+- Cheat Center e Toolbox con collegamenti ai siti ufficiali di WeMod, PLITCH, Cheat Engine, FLiNG, Cheat Happens/Aurora, GameBuff, Vortex, Mod Organizer 2, r2modman, Thunderstore, CurseForge, Steam Workshop, Nexus Mods, GameBanana, Mod DB e RetroArch.
+- Ricerca nel catalogo dei tools.
+- Libreria Lua locale: conserva gli script, senza eseguirli.
 
-## Limiti
-La compatibilità delle mod dipende dal singolo gioco. Gli script Lua sono conservati localmente e non vengono eseguiti. Questa versione non offre cheat universali, non sblocca giochi/DLC/licenze e non aggira DRM o protezioni delle piattaforme. La rimozione riguarda solo i file registrati dall'app.
+## Prezzi e licenze
+L'app hub è gratuita. I software esterni mantengono le proprie licenze e i propri prezzi: WeMod, PLITCH e altri servizi possono essere freemium o a pagamento. GAME HUB UNLIMITED non ridistribuisce i loro programmi, non rimuove abbonamenti e non può renderli tutti gratuiti.
 
-## Avvio
-Richiede Python 3.10+ con Tkinter:
+## Limiti e sicurezza
+- Non esistono cheat universali affidabili: trainer e mod dipendono dal gioco e dalla sua versione.
+- I collegamenti aprono i siti ufficiali; non scarichiamo né installiamo automaticamente programmi di terze parti.
+- I cheat/trainer vanno usati solo in single-player/offline. L'app non aggira DRM, licenze, anti-cheat o protezioni multiplayer.
+- Installare una mod non garantisce che il gioco la carichi: serve il supporto del gioco o il relativo mod loader.
+- Prima di usare mod, chiudi il gioco e conserva un backup dei salvataggi.
 
+## Avvio da sorgente
+Richiede Python 3.10+ e Tkinter:
 ```bash
 python src/p13tro_tools.py
 ```
 
 ## Build
-GitHub Actions crea pacchetti Windows e Linux quando viene pubblicato un tag `v*`. Vedi `.github/workflows/build.yml`.
-
-## Licenza
-MIT. Vedi [LICENSE](LICENSE).
+Crea una release GitHub con il tag `v1.0.0.0.5` per generare i pacchetti Windows e Linux tramite GitHub Actions.
