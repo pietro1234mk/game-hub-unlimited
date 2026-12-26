@@ -1,11 +1,11 @@
-# GAME HUB UNLIMITED 1.0.0.0.9 — Neon Gaming Edition
+# GAME HUB UNLIMITED 1.0.0.1.0 — Neon Gaming Edition
 
 Hub gratuito e open source per **Windows e Linux**. Riunisce in un'unica interfaccia una libreria di giochi Steam, un gestore mod ZIP, un catalogo di cheat app e mod manager di terze parti e una libreria Lua.
 
 ## Interfaccia gaming
 Tema scuro con accenti neon viola e ciano, intestazione gaming, schede ad alto contrasto e layout ridimensionabile.
 
-## Novità 1.0.0.0.9
+## Novità 1.0.0.1.0
 - Aggiunta manuale di giochi non Steam selezionando il relativo eseguibile (Windows e Linux).
 - Avvio dei giochi aggiunti localmente o tramite Steam URI per i giochi Steam rilevati.
 - Centro diagnostica con controlli dell'ambiente, rilevamento Steam, conteggio giochi, mod e backup.
@@ -39,4 +39,12 @@ python src/p13tro_tools.py
 ```
 
 ## Build
-La build automatica pubblica gli eseguibili Windows e Linux per la versione `v1.0.0.0.9` per generare i pacchetti Windows e Linux tramite GitHub Actions.
+La build automatica pubblica gli eseguibili Windows e Linux per la versione `v1.0.0.1.0` per generare i pacchetti Windows e Linux tramite GitHub Actions.
+
+
+## Versione 1.0.0.1.0 — schede dedicate per gioco
+- La libreria giochi apre una scheda dedicata per ogni titolo, in stile hub gaming.
+- Ogni scheda include panoramica, pulsante AVVIA GIOCO, cartella e pagina Steam.
+- La sezione MOD è interna alla scheda del gioco: ricerca su Nexus/Steam Workshop, importazione ZIP, elenco delle sole mod di quel gioco, ACCENDI/SPEGNI e DISINSTALLA con ripristino backup.
+- La sezione CHEAT INTEGRATI mostra solo i profili supportati (Minecraft Java/Bedrock, Skyrim Special Edition e Fallout 4); per gli altri titoli segnala chiaramente che il profilo non è ancora disponibile.
+- La ricerca online apre cataloghi esterni: il download diretto automatico delle mod non è ancora integrato. La compatibilità va verificata per ogni titolo e versione.
