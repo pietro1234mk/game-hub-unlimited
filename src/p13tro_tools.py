@@ -346,7 +346,7 @@ class App(tk.Tk):
                 normalized = []
                 seen = set()
                 for info in entries:
-                    raw = info.filename.replace("\\\\", "/")
+                    raw = info.filename.replace("\\", "/")
                     parts = raw.split("/")
                     if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw) or any(p in ("", ".", "..") for p in parts):
                         raise ValueError(f"Percorso ZIP non valido: {info.filename}")
