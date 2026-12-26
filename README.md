@@ -1,12 +1,14 @@
-# GAME HUB UNLIMITED 1.0.0.0.5
+# GAME HUB UNLIMITED 1.0.0.0.7
 
 Hub gratuito e open source per **Windows e Linux**. Riunisce in un'unica interfaccia una libreria di giochi Steam, un gestore mod ZIP, un catalogo di cheat app e mod manager di terze parti e una libreria Lua.
 
 ## Funzioni
 - Rilevamento dei giochi installati nelle librerie Steam, filtro per nome e apertura cartella.
 - Ricerca rapida del gioco selezionato tramite la sua pagina Steam e copia dell'AppID.
-- Importazione di mod ZIP con controlli anti-percorso-traversal, rifiuto dei collegamenti simbolici, limite archivio di 500 MB e protezione dalla sovrascrittura.
-- Gestione mod con **ACCENDI / SPEGNI**: i file installati vengono spostati in un backup locale quando la mod viene spenta e ripristinati quando viene riaccesa; DISINSTALLA rimuove solo i file registrati.
+- Importazione di mod ZIP con controllo dei percorsi, rifiuto dei collegamenti simbolici, controllo dei duplicati e limite di 500 MB.
+- Quando una mod sostituisce file esistenti, l'app ne conserva una copia per il ripristino durante la disinstallazione.
+- **ACCENDI / SPEGNI** verifica che tutti i file gestiti e i backup esistano prima di agire; se trova file mancanti o destinazioni occupate interrompe l'operazione invece di segnare la mod come attiva/spenta in modo errato.
+- **DISINSTALLA** rimuove i file gestiti e ripristina i file originali salvati, mantenendo la mod registrata se manca un backup necessario.
 - Cheat Center e Toolbox con collegamenti ai siti ufficiali di WeMod, PLITCH, Cheat Engine, FLiNG, Cheat Happens/Aurora, GameBuff, Vortex, Mod Organizer 2, r2modman, Thunderstore, CurseForge, Steam Workshop, Nexus Mods, GameBanana, Mod DB e RetroArch.
 - Ricerca nel catalogo dei tools.
 - Libreria Lua locale: conserva gli script, senza eseguirli.
@@ -28,4 +30,4 @@ python src/p13tro_tools.py
 ```
 
 ## Build
-Crea una release GitHub con il tag `v1.0.0.0.5` per generare i pacchetti Windows e Linux tramite GitHub Actions.
+La build automatica pubblica gli eseguibili Windows e Linux per la versione `v1.0.0.0.7` per generare i pacchetti Windows e Linux tramite GitHub Actions.
