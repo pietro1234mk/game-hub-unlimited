@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP = "GAME HUB UNLIMITED"
-VERSION = "1.0.0.0.6"
+VERSION = "1.0.0.0.7"
 DATA = Path.home() / ".game-hub-unlimited"
 MANIFEST = DATA / "mods.json"
 MAX_ZIP_BYTES = 500 * 1024 * 1024
@@ -321,41 +321,76 @@ class App(tk.Tk):
             state = "ATTIVA" if item.get("active", True) else "SPENTA"
             self.mod_tree.insert("", "end", iid=mid, values=(item.get("game","?"), item.get("name",mid), state, len(item.get("files",[]))))
 
+    def _remove_empty_parents(self, path, stop):
+        current = Path(path).parent
+        stop = Path(stop).resolve()
+        while current != stop and stop in current.parents:
+            try: current.rmdir()
+            except OSError: break
+            current = current.parent
+
     def install_zip(self):
         game = self.selected_game()
         if not game: return messagebox.showinfo(APP, "Seleziona prima un gioco nella scheda GIOCHI.")
         archive = filedialog.askopenfilename(filetypes=[("Archivio ZIP", "*.zip")])
         if not archive: return
-        installed = []
+        root = Path(game).resolve()
+        installed, moved_originals = [], []
+        mid = None
         try:
             with zipfile.ZipFile(archive) as z:
                 entries = [i for i in z.infolist() if not i.is_dir()]
                 if not entries: raise ValueError("Archivio vuoto.")
-                total = sum(i.file_size for i in entries)
-                if total > MAX_ZIP_BYTES: raise ValueError("Archivio troppo grande (limite 500 MB).")
-                root = game.resolve()
+                if sum(i.file_size for i in entries) > MAX_ZIP_BYTES:
+                    raise ValueError("Archivio troppo grande (limite 500 MB).")
+                normalized = []
+                seen = set()
                 for info in entries:
+                    raw = info.filename.replace("\\\\", "/")
+                    parts = raw.split("/")
+                    if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw) or any(p in ("", ".", "..") for p in parts):
+                        raise ValueError(f"Percorso ZIP non valido: {info.filename}")
+                    rel = Path(*parts)
+                    key = str(rel).casefold()
+                    if key in seen: raise ValueError(f"File duplicato nell'archivio: {info.filename}")
+                    seen.add(key)
                     mode = (info.external_attr >> 16) & 0xFFFF
                     if stat.S_ISLNK(mode): raise ValueError("L'archivio contiene un collegamento simbolico non consentito.")
-                    target = (root / info.filename).resolve()
-                    if target == root or root not in target.parents: raise ValueError("ZIP non valido: percorso non consentito.")
-                conflicts = [i.filename for i in entries if (root / i.filename).exists()]
-                if conflicts: raise FileExistsError("File già presenti: " + ", ".join(conflicts[:5]) + ". Nessun file è stato modificato.")
+                    target = (root / rel).resolve()
+                    if target == root or root not in target.parents: raise ValueError("Percorso ZIP fuori dalla cartella del gioco.")
+                    normalized.append((info, rel, target))
                 mid = re.sub(r"[^a-zA-Z0-9_-]+", "-", Path(archive).stem).strip("-")[:48] or "mod"
-                base = mid; n = 2
+                base, n = mid, 2
                 while mid in self.mods: mid = f"{base}-{n}"; n += 1
-                for info in entries:
-                    target = (root / info.filename).resolve()
+                backup_root = DATA / "backups" / mid / "originals"
+                # Preserve files that the mod replaces so DISINSTALLA can restore them.
+                for _info, rel, target in normalized:
+                    if target.exists():
+                        if not target.is_file(): raise FileExistsError(f"La destinazione non è un file: {rel}")
+                        backup = backup_root / rel
+                        backup.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.move(str(target), str(backup))
+                        moved_originals.append((target, backup))
+                for info, rel, target in normalized:
                     target.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(info) as src, target.open("xb") as dst: shutil.copyfileobj(src, dst)
-                    installed.append(str(target))
-                self.mods[mid] = {"name": Path(archive).stem, "game": game.name, "game_path": str(root),
-                                  "files": installed, "active": True, "disabled_files": []}
-                save_manifest(self.mods); self.refresh_mods()
-                messagebox.showinfo(APP, f"Installazione completata: {len(installed)} file. La compatibilità dipende dal gioco.")
+                    with z.open(info) as src, target.open("xb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    installed.append(target)
+            self.mods[mid] = {
+                "name": Path(archive).stem, "game": root.name, "game_path": str(root),
+                "files": [str(p) for p in installed], "active": True, "disabled_files": [],
+                "originals": [{"original": str(a), "backup": str(b)} for a,b in moved_originals]
+            }
+            save_manifest(self.mods); self.refresh_mods()
+            messagebox.showinfo(APP, f"Mod installata: {len(installed)} file. I file originali sostituiti sono stati salvati.")
         except Exception as e:
-            for raw in installed:
-                try: Path(raw).unlink(missing_ok=True)
+            for path in reversed(installed):
+                try: path.unlink(missing_ok=True)
+                except OSError: pass
+            for original, backup in reversed(moved_originals):
+                try:
+                    original.parent.mkdir(parents=True, exist_ok=True)
+                    if backup.exists(): shutil.move(str(backup), str(original))
                 except OSError: pass
             messagebox.showerror(APP, f"Installazione non completata: {e}")
 
@@ -374,36 +409,42 @@ class App(tk.Tk):
         if not mid: return messagebox.showinfo(APP, "Seleziona una mod.")
         item = self.mods[mid]
         if item.get("active", True):
+            files = [Path(p) for p in item.get("files", [])]
+            missing = [str(p) for p in files if not p.is_file()]
+            if missing:
+                return messagebox.showerror(APP, "Impossibile spegnere: alcuni file della mod non si trovano più nel gioco. Nessuna modifica eseguita.")
             backup_dir = DATA / "disabled" / mid
-            backup_dir.mkdir(parents=True, exist_ok=True)
             moved = []
             try:
-                for index, raw in enumerate(item.get("files", [])):
-                    src = Path(raw)
-                    if not src.is_file(): continue
-                    dest = backup_dir / f"{index}.modfile"
+                for index, src in enumerate(files):
+                    rel = Path(str(index) + ".modfile")
+                    dest = backup_dir / rel
+                    dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(src), str(dest))
                     moved.append((src, dest))
                 item["disabled_files"] = [{"original": str(a), "backup": str(b)} for a,b in moved]
                 item["active"] = False
                 save_manifest(self.mods); self.refresh_mods()
-                messagebox.showinfo(APP, "Mod spenta: i file gestiti sono stati messi nel backup interno.")
+                messagebox.showinfo(APP, "Mod spenta. I file sono conservati nel backup.")
             except Exception as e:
                 for src, dest in reversed(moved):
-                    try:
-                        src.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(dest), str(src))
+                    try: src.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(dest), str(src))
                     except OSError: pass
-                messagebox.showerror(APP, f"Non è stato possibile spegnere la mod: {e}")
+                messagebox.showerror(APP, f"Spegnimento non completato: {e}")
         else:
             pairs = item.get("disabled_files", [])
+            if len(pairs) != len(item.get("files", [])):
+                return messagebox.showerror(APP, "Backup incompleto: riattivazione annullata per evitare perdita di file.")
             conflicts = [p["original"] for p in pairs if Path(p["original"]).exists()]
-            if conflicts: return messagebox.showerror(APP, "Riattivazione bloccata: esistono già file nelle destinazioni. Nessun file è stato sovrascritto.")
+            missing = [p["backup"] for p in pairs if not Path(p["backup"]).is_file()]
+            if conflicts or missing:
+                return messagebox.showerror(APP, "Riattivazione bloccata: destinazioni occupate o backup mancanti. Nessun file sovrascritto.")
             restored = []
             try:
                 for pair in pairs:
                     src, dest = Path(pair["backup"]), Path(pair["original"])
-                    if not dest.parent.exists(): dest.parent.mkdir(parents=True, exist_ok=True)
-                    if src.exists(): shutil.move(str(src), str(dest)); restored.append((src,dest))
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(src), str(dest)); restored.append((src, dest))
                 item["active"] = True; item["disabled_files"] = []
                 save_manifest(self.mods); self.refresh_mods()
                 messagebox.showinfo(APP, "Mod riaccesa.")
@@ -417,17 +458,37 @@ class App(tk.Tk):
         mid = self.selected_mod_id()
         if not mid: return messagebox.showinfo(APP, "Seleziona una mod.")
         item = self.mods[mid]
-        if not messagebox.askyesno(APP, f"Disinstallare '{item.get('name',mid)}'? Verranno rimossi solo i file registrati dall'app."): return
-        if item.get("active", True):
-            for raw in item.get("files", []):
-                try: Path(raw).unlink(missing_ok=True)
+        if not messagebox.askyesno(APP, f"Disinstallare '{item.get('name',mid)}'? I file originali salvati verranno ripristinati."):
+            return
+        files = [Path(p) for p in item.get("files", [])]
+        disabled = [Path(p.get("backup", "")) for p in item.get("disabled_files", [])]
+        originals = item.get("originals", [])
+        # Validate all restoration targets before changing anything.
+        for pair in originals:
+            original, backup = Path(pair["original"]), Path(pair["backup"])
+            if not backup.is_file():
+                return messagebox.showerror(APP, f"Backup originale mancante: {backup}. La mod resta registrata.")
+            if original.exists() and item.get("active", True):
+                return messagebox.showerror(APP, f"Destinazione occupata: {original}. Sposta il file prima di ripristinare.")
+        removed, restored = [], []
+        try:
+            to_remove = files if item.get("active", True) else disabled
+            for path in to_remove:
+                if path.exists():
+                    path.unlink(); removed.append(path)
+            for pair in originals:
+                original, backup = Path(pair["original"]), Path(pair["backup"])
+                original.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(str(backup), str(original)); restored.append((backup, original))
+            del self.mods[mid]
+            save_manifest(self.mods); self.refresh_mods()
+            messagebox.showinfo(APP, "Mod disinstallata e file originali ripristinati.")
+        except Exception as e:
+            for backup, original in reversed(restored):
+                try: backup.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(original), str(backup))
                 except OSError: pass
-        else:
-            for pair in item.get("disabled_files", []):
-                try: Path(pair["backup"]).unlink(missing_ok=True)
-                except (OSError, KeyError): pass
-        del self.mods[mid]; save_manifest(self.mods); self.refresh_mods()
-        messagebox.showinfo(APP, "Mod rimossa dall'elenco e file gestiti eliminati.")
+            # Restore removed mod files only when their source is available in the disabled backup.
+            messagebox.showerror(APP, f"Disinstallazione non completata: {e}. Controlla i backup in {DATA}.")
 
     def filter_tools(self):
         if not hasattr(self, "tool_tree"): return
