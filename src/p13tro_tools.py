@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GAME HUB UNLIMITED 1.0.0.0.8 — neon gaming edition for Windows/Linux."""
+"""GAME HUB UNLIMITED 1.0.0.0.9 — expanded gaming hub for Windows/Linux."""
 from __future__ import annotations
 import json, os, re, shutil, subprocess, sys, webbrowser, zipfile, stat
 from pathlib import Path
@@ -7,9 +7,10 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP = "GAME HUB UNLIMITED"
-VERSION = "1.0.0.0.8"
+VERSION = "1.0.0.0.9"
 DATA = Path.home() / ".game-hub-unlimited"
 MANIFEST = DATA / "mods.json"
+CUSTOM_GAMES = DATA / "custom_games.json"
 MAX_ZIP_BYTES = 500 * 1024 * 1024
 
 # Official home pages. External applications remain independently licensed.
@@ -77,6 +78,7 @@ class App(tk.Tk):
         self.minsize(900, 640)
         self.configure(bg="#090b16")
         self.games = {}
+        self.custom_games = self._load_custom_games()
         self.mods = load_manifest()
         self.filtered_tools = list(TOOLS)
         self._style()
@@ -125,16 +127,19 @@ class App(tk.Tk):
         self.cheats_tab = ttk.Frame(tabs, padding=14)
         self.tools_tab = ttk.Frame(tabs, padding=14)
         self.lua_tab = ttk.Frame(tabs, padding=14)
+        self.diagnostics_tab = ttk.Frame(tabs, padding=14)
         tabs.add(self.games_tab, text="  GIOCHI  ")
         tabs.add(self.mods_tab, text="  MOD MANAGER  ")
         tabs.add(self.cheats_tab, text="  CHEAT HUB  ")
         tabs.add(self.tools_tab, text="  TUTTI I TOOLS  ")
         tabs.add(self.lua_tab, text="  LUA TOOLS  ")
+        tabs.add(self.diagnostics_tab, text="  DIAGNOSTICA  ")
         self._games_ui()
         self._mods_ui()
         self._cheats_ui()
         self._tools_ui()
         self._lua_ui()
+        self._diagnostics_ui()
         footer = ttk.Label(self, text="Mod e trainer sono specifici per ogni gioco. Usa cheat e trainer solo in single-player/offline. Nessun DRM o anti-cheat viene aggirato.",
                            style="Sub.TLabel", padding=(16, 8))
         footer.pack(fill="x")
@@ -153,6 +158,8 @@ class App(tk.Tk):
         bar = ttk.Frame(self.games_tab); bar.pack(fill="x")
         ttk.Button(bar, text="Apri cartella gioco", command=self.open_game).pack(side="left")
         ttk.Button(bar, text="Copia AppID / cerca su Steam", command=self.search_selected_game).pack(side="left", padx=8)
+        ttk.Button(bar, text="AGGIUNGI GIOCO EXE", command=self.add_custom_game).pack(side="left", padx=8)
+        ttk.Button(bar, text="AVVIA GIOCO", command=self.launch_selected_game).pack(side="left")
         self.game_status = ttk.Label(self.games_tab, text=""); self.game_status.pack(anchor="w", pady=6)
 
     def _mods_ui(self):
@@ -263,6 +270,86 @@ class App(tk.Tk):
         self.lua_list.pack(fill="both", expand=True, pady=8)
         ttk.Button(self.lua_tab, text="IMPORTA SCRIPT LUA", command=self.import_lua).pack(anchor="w")
 
+
+    def _load_custom_games(self):
+        try:
+            data = json.loads(CUSTOM_GAMES.read_text(encoding="utf-8"))
+            return data if isinstance(data, list) else []
+        except (OSError, ValueError):
+            return []
+
+    def _save_custom_games(self):
+        DATA.mkdir(parents=True, exist_ok=True)
+        temp = CUSTOM_GAMES.with_suffix(".tmp")
+        temp.write_text(json.dumps(self.custom_games, indent=2), encoding="utf-8")
+        temp.replace(CUSTOM_GAMES)
+
+    def add_custom_game(self):
+        selected = filedialog.askopenfilename(
+            title="Seleziona il file eseguibile del gioco",
+            filetypes=[("Programmi", "*.exe"), ("Tutti i file", "*.*")]
+        )
+        if not selected:
+            return
+        exe = Path(selected).expanduser().resolve()
+        if not exe.is_file():
+            return messagebox.showerror(APP, "Il file selezionato non esiste.")
+        name = exe.stem
+        if any(str(x.get("executable", "")).casefold() == str(exe).casefold() for x in self.custom_games):
+            return messagebox.showinfo(APP, "Questo gioco è già nella libreria.")
+        self.custom_games.append({"name": name, "executable": str(exe), "path": str(exe.parent)})
+        self._save_custom_games()
+        self.scan_games()
+        messagebox.showinfo(APP, f"{name} aggiunto alla libreria locale.")
+
+    def launch_selected_game(self):
+        name = self.selected_game_name()
+        if not name:
+            return messagebox.showinfo(APP, "Seleziona prima un gioco.")
+        info = self.games.get(name, {})
+        executable = info.get("executable")
+        try:
+            if executable and Path(executable).is_file():
+                subprocess.Popen([str(executable)], cwd=str(Path(executable).parent))
+            elif info.get("appid"):
+                webbrowser.open("steam://run/" + str(info["appid"]))
+            else:
+                self.open_path(info.get("path"))
+        except Exception as exc:
+            messagebox.showerror(APP, f"Avvio non riuscito: {exc}")
+
+    def _diagnostics_ui(self):
+        ttk.Label(self.diagnostics_tab, text="Centro diagnostica", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.diagnostics_tab, text="Controlli locali: sistema, Python, Steam, libreria giochi e archivio backup.").pack(anchor="w", pady=(3, 10))
+        self.diagnostics_text = tk.Text(self.diagnostics_tab, height=18, bg="#151d33", fg="#dce6ff",
+                                        insertbackground="#ffffff", relief="flat", wrap="word")
+        self.diagnostics_text.pack(fill="both", expand=True, pady=8)
+        row = ttk.Frame(self.diagnostics_tab)
+        row.pack(fill="x")
+        ttk.Button(row, text="ESEGUI DIAGNOSTICA", command=self.run_diagnostics).pack(side="left")
+        ttk.Button(row, text="APRI CARTELLA DATI", command=lambda: self.open_path(DATA)).pack(side="left", padx=8)
+        self.run_diagnostics()
+
+    def run_diagnostics(self):
+        steam = steam_roots()
+        backup = DATA / "backups"
+        disabled = DATA / "disabled"
+        backup_files = sum(1 for p in backup.rglob("*") if p.is_file()) if backup.exists() else 0
+        disabled_files = sum(1 for p in disabled.rglob("*") if p.is_file()) if disabled.exists() else 0
+        lines = [
+            f"{APP} {VERSION}", f"Sistema: {sys.platform}", f"Python: {sys.version.split()[0]}",
+            f"Tk: {tk.TkVersion}", f"Steam roots: {len(steam)}",
+            *[f"  - {p}" for p in steam],
+            f"Giochi rilevati: {len(self.games)}", f"Giochi aggiunti manualmente: {len(self.custom_games)}",
+            f"Mod registrate: {len(self.mods)}", f"File nei backup originali: {backup_files}",
+            f"File mod disattivati: {disabled_files}", f"Cartella dati: {DATA}",
+            "", "Nota: il test controlla l'ambiente locale; non certifica la compatibilità dei trainer o delle mod con ogni gioco."
+        ]
+        self.diagnostics_text.configure(state="normal")
+        self.diagnostics_text.delete("1.0", "end")
+        self.diagnostics_text.insert("1.0", "\n".join(lines))
+        self.diagnostics_text.configure(state="disabled")
+
     def scan_games(self):
         self.games.clear()
         for root in steam_roots():
@@ -278,9 +365,17 @@ class App(tk.Tk):
                             path = apps / "common" / name.group(1)
                             self.games[name.group(1)] = {"path": path, "appid": appid.group(1)}
                     except OSError: pass
+        for item in self.custom_games:
+            try:
+                exe = Path(item.get("executable", "")).expanduser()
+                folder = Path(item.get("path", str(exe.parent))).expanduser()
+                if exe.is_file():
+                    self.games[item.get("name", exe.stem)] = {"path": folder, "executable": str(exe), "appid": ""}
+            except (OSError, ValueError):
+                continue
         self.filter_games()
-        self.game_status.config(text=f"Trovati {len(self.games)} giochi nelle librerie Steam." if self.games else
-                                "Nessun gioco trovato. Controlla che Steam sia installato e abbia librerie locali.")
+        self.game_status.config(text=f"Trovati {len(self.games)} giochi (Steam + libreria locale)." if self.games else
+                                "Nessun gioco trovato. Installa Steam o aggiungi un eseguibile con AGGIUNGI GIOCO EXE.")
 
     def filter_games(self):
         if not hasattr(self, "game_list"): return
@@ -300,7 +395,10 @@ class App(tk.Tk):
     def search_selected_game(self):
         name = self.selected_game_name()
         if not name: return messagebox.showinfo(APP, "Seleziona prima un gioco.")
-        appid = self.games[name]["appid"]
+        appid = self.games[name].get("appid")
+        if not appid:
+            webbrowser.open("https://store.steampowered.com/search/?term=" + name.replace(" ", "+"))
+            return messagebox.showinfo(APP, f"{name} è un gioco aggiunto manualmente; ho aperto la ricerca Steam.")
         self.clipboard_clear(); self.clipboard_append(appid)
         webbrowser.open("https://store.steampowered.com/app/" + appid + "/")
         messagebox.showinfo(APP, f"AppID {appid} copiato. Ho aperto la pagina Steam di {name}.")
