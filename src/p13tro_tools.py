@@ -181,8 +181,11 @@ class App(tk.Tk):
         ttk.Label(self.cheats_tab, text="Comandi consultabili e copiabili direttamente nell'app. Nessuna modifica alla memoria del gioco.",
                   wraplength=950).pack(anchor="w", pady=(3, 8))
         row = ttk.Frame(self.cheats_tab); row.pack(fill="x")
-        self.cheat_game = tk.StringVar(value="Minecraft (Java / Bedrock)")
-        ttk.Label(row, textvariable=self.cheat_game).pack(side="left")
+        self.cheat_game = tk.StringVar(value="Tutti i giochi")
+        game_picker = ttk.Combobox(row, textvariable=self.cheat_game, state="readonly", width=28,
+                                   values=("Tutti i giochi", "Minecraft Java", "Minecraft Bedrock", "Skyrim Special Edition", "Fallout 4"))
+        game_picker.pack(side="left")
+        game_picker.bind("<<ComboboxSelected>>", lambda _e: self.refresh_builtin_cheats())
         self.cheat_search = tk.StringVar()
         entry = ttk.Entry(row, textvariable=self.cheat_search); entry.pack(side="left", fill="x", expand=True, padx=8)
         entry.bind("<KeyRelease>", lambda _e: self.refresh_builtin_cheats())
@@ -210,23 +213,38 @@ class App(tk.Tk):
 
     def builtin_cheats(self):
         return [
-            ("/gamemode creative", "Attiva la modalità Creativa.", "Java / Bedrock"),
-            ("/gamemode survival", "Attiva la modalità Sopravvivenza.", "Java / Bedrock"),
-            ("/gamerule keepInventory true", "Mantiene l'inventario dopo la sconfitta.", "Java / Bedrock"),
-            ("/time set day", "Imposta il giorno.", "Java / Bedrock"),
-            ("/weather clear", "Mette il cielo sereno.", "Java / Bedrock"),
-            ("/difficulty peaceful", "Imposta la difficoltà Pacifica.", "Java / Bedrock"),
-            ("/effect give @p minecraft:night_vision 99999 0 true", "Applica visione notturna.", "Java"),
-            ("/effect @p night_vision 99999 0 true", "Applica visione notturna.", "Bedrock"),
-            ("/give @p minecraft:diamond 64", "Aggiunge 64 diamanti.", "Java"),
-            ("/give @p diamond 64", "Aggiunge 64 diamanti.", "Bedrock"),
+            ("/gamemode creative", "Attiva la modalità Creativa. Tutorial: apri la chat, inserisci il comando e premi Invio; i comandi devono essere abilitati.", "Minecraft Java"),
+            ("/gamemode survival", "Attiva la modalità Sopravvivenza.", "Minecraft Java"),
+            ("/gamerule keepInventory true", "Mantiene l'inventario dopo la sconfitta.", "Minecraft Java"),
+            ("/time set day", "Imposta il giorno.", "Minecraft Java"),
+            ("/weather clear", "Mette il cielo sereno.", "Minecraft Java"),
+            ("/difficulty peaceful", "Imposta la difficoltà Pacifica.", "Minecraft Java"),
+            ("/effect give @p minecraft:night_vision 99999 0 true", "Applica visione notturna.", "Minecraft Java"),
+            ("/give @p minecraft:diamond 64", "Aggiunge 64 diamanti.", "Minecraft Java"),
+            ("/gamemode creative", "Attiva la modalità Creativa.", "Minecraft Bedrock"),
+            ("/gamemode survival", "Attiva la modalità Sopravvivenza.", "Minecraft Bedrock"),
+            ("/gamerule keepInventory true", "Mantiene l'inventario dopo la sconfitta.", "Minecraft Bedrock"),
+            ("/time set day", "Imposta il giorno.", "Minecraft Bedrock"),
+            ("/weather clear", "Mette il cielo sereno.", "Minecraft Bedrock"),
+            ("/difficulty peaceful", "Imposta la difficoltà Pacifica.", "Minecraft Bedrock"),
+            ("/effect @p night_vision 99999 0 true", "Applica visione notturna.", "Minecraft Bedrock"),
+            ("/give @p diamond 64", "Aggiunge 64 diamanti.", "Minecraft Bedrock"),
+            ("tgm", "Attiva o disattiva la modalità invulnerabilità del gioco.", "Skyrim Special Edition"),
+            ("tcl", "Attiva o disattiva la collisione del personaggio.", "Skyrim Special Edition"),
+            ("player.additem 0000000F 1000", "Aggiunge 1000 monete d'oro.", "Skyrim Special Edition"),
+            ("player.setav carryweight 1000", "Imposta la capacità di trasporto.", "Skyrim Special Edition"),
+            ("tgm", "Attiva o disattiva la modalità invulnerabilità del gioco.", "Fallout 4"),
+            ("tcl", "Attiva o disattiva la collisione del personaggio.", "Fallout 4"),
+            ("player.additem 0000000F 1000", "Aggiunge 1000 tappi.", "Fallout 4"),
         ]
 
     def refresh_builtin_cheats(self):
         if not hasattr(self, "builtin_cheat_tree"): return
         for item in self.builtin_cheat_tree.get_children(): self.builtin_cheat_tree.delete(item)
         query = self.cheat_search.get().casefold().strip()
+        selected_game = self.cheat_game.get()
         for index, (command, description, support) in enumerate(self.builtin_cheats()):
+            if selected_game != "Tutti i giochi" and support != selected_game: continue
             if query and query not in (command + " " + description + " " + support).casefold(): continue
             self.builtin_cheat_tree.insert("", "end", iid=f"builtin{index}", values=(command, description, support))
 
@@ -234,7 +252,11 @@ class App(tk.Tk):
         sel = self.builtin_cheat_tree.selection()
         if not sel: return
         command, description, support = self.builtin_cheat_tree.item(sel[0], "values")
-        self.cheat_detail.set(f"{description} Compatibilità: {support}. Richiede i comandi abilitati nel mondo single-player.")
+        if support.startswith("Minecraft"):
+            guide = "Tutorial: apri la chat del mondo single-player, incolla il comando e premi Invio. I trucchi devono essere consentiti nel mondo."
+        else:
+            guide = "Tutorial: avvia una partita single-player, apri la console sviluppatore (il tasto varia in base alla tastiera), inserisci il comando e premi Invio. Ripeti tgm o tcl per disattivare l'effetto."
+        self.cheat_detail.set(f"{description} Gioco: {support}. {guide} Compatibilità da verificare con la versione del gioco.")
 
     def copy_builtin_cheat(self):
         sel = self.builtin_cheat_tree.selection()
@@ -287,7 +309,7 @@ class App(tk.Tk):
     def add_custom_game(self):
         selected = filedialog.askopenfilename(
             title="Seleziona il file eseguibile del gioco",
-            filetypes=[("Programmi", "*.exe"), ("Tutti i file", "*.*")]
+            filetypes=[("Tutti i file", "*")]
         )
         if not selected:
             return
