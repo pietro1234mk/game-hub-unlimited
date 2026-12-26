@@ -1,4 +1,4 @@
-name: Build GAME HUB UNLIMITED 1.0.0.0.5
+name: Build GAME HUB UNLIMITED 1.0.0.0.6
 on:
   push:
     branches: [main]
@@ -46,8 +46,8 @@ jobs:
       - name: Publish Windows and Linux packages
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref == 'refs/heads/main' && 'v1.0.0.0.5' || github.ref_name }}
-          name: GAME HUB UNLIMITED 1.0.0.0.5
+          tag_name: ${{ github.ref == 'refs/heads/main' && 'v1.0.0.0.6' || github.ref_name }}
+          name: GAME HUB UNLIMITED 1.0.0.0.6
           files: release/*
           generate_release_notes: true
           draft: false
