@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP = "GAME HUB UNLIMITED"
-VERSION = "1.0.0.0.5"
+VERSION = "1.0.0.0.6"
 DATA = Path.home() / ".game-hub-unlimited"
 MANIFEST = DATA / "mods.json"
 MAX_ZIP_BYTES = 500 * 1024 * 1024
@@ -168,21 +168,72 @@ class App(tk.Tk):
         ttk.Button(bar, text="DISINSTALLA", command=self.uninstall_mod).pack(side="left", padx=8)
 
     def _cheats_ui(self):
-        ttk.Label(self.cheats_tab, text="Cheat Center", font=("Segoe UI", 16, "bold")).pack(anchor="w")
-        ttk.Label(self.cheats_tab, text="Raccoglie i principali cataloghi di trainer e cheat. Seleziona un servizio per aprire il sito ufficiale.",
-                  wraplength=950).pack(anchor="w", pady=(3, 10))
-        self.cheat_tree = ttk.Treeview(self.cheats_tab, columns=("kind","cost","description"), show="tree headings")
+        ttk.Label(self.cheats_tab, text="CHEAT INTEGRATI • SINGLE-PLAYER", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.cheats_tab, text="Comandi consultabili e copiabili direttamente nell'app. Nessuna modifica alla memoria del gioco.",
+                  wraplength=950).pack(anchor="w", pady=(3, 8))
+        row = ttk.Frame(self.cheats_tab); row.pack(fill="x")
+        self.cheat_game = tk.StringVar(value="Minecraft (Java / Bedrock)")
+        ttk.Label(row, textvariable=self.cheat_game).pack(side="left")
+        self.cheat_search = tk.StringVar()
+        entry = ttk.Entry(row, textvariable=self.cheat_search); entry.pack(side="left", fill="x", expand=True, padx=8)
+        entry.bind("<KeyRelease>", lambda _e: self.refresh_builtin_cheats())
+        self.builtin_cheat_tree = ttk.Treeview(self.cheats_tab, columns=("command","description","support"), show="headings")
+        for col, label, width in [("command","Comando",360),("description","Effetto",420),("support","Supporto",150)]:
+            self.builtin_cheat_tree.heading(col, text=label); self.builtin_cheat_tree.column(col, width=width, anchor="w")
+        self.builtin_cheat_tree.pack(fill="both", expand=True, pady=8)
+        self.builtin_cheat_tree.bind("<<TreeviewSelect>>", self.show_builtin_cheat)
+        self.cheat_detail = tk.StringVar(value="Seleziona un comando.")
+        ttk.Label(self.cheats_tab, textvariable=self.cheat_detail, wraplength=950).pack(anchor="w")
+        ttk.Button(self.cheats_tab, text="COPIA COMANDO", command=self.copy_builtin_cheat).pack(anchor="w", pady=5)
+        ttk.Separator(self.cheats_tab).pack(fill="x", pady=6)
+        ttk.Label(self.cheats_tab, text="Cataloghi esterni (non integrati):").pack(anchor="w")
+        self.cheat_tree = ttk.Treeview(self.cheats_tab, columns=("kind","cost","description"), show="tree headings", height=4)
         self.cheat_tree.heading("#0", text="Applicazione"); self.cheat_tree.column("#0", width=220)
         self.cheat_tree.heading("kind", text="Categoria"); self.cheat_tree.column("kind", width=170)
         self.cheat_tree.heading("cost", text="Costo"); self.cheat_tree.column("cost", width=150)
         self.cheat_tree.heading("description", text="Informazioni"); self.cheat_tree.column("description", width=520)
-        self.cheat_tree.pack(fill="both", expand=True, pady=8)
+        self.cheat_tree.pack(fill="x", pady=5)
         for name, kind, cost, url, desc in TOOLS:
             if kind == "Cheat app": self.cheat_tree.insert("", "end", iid="cheat_"+str(len(self.cheat_tree.get_children())), text=name, values=(kind,cost,desc), tags=(url,))
         self.cheat_tree.bind("<Double-1>", self.open_selected_cheat)
-        ttk.Button(self.cheats_tab, text="APRI SERVIZIO SELEZIONATO", command=self.open_selected_cheat).pack(anchor="w")
-        ttk.Label(self.cheats_tab, text="Nota: WeMod, PLITCH e altri servizi possono avere funzioni a pagamento. L'app non li ricrea, non li distribuisce e non rende gratuiti i loro abbonamenti.",
-                  wraplength=950).pack(anchor="w", pady=10)
+        ttk.Button(self.cheats_tab, text="APRI SERVIZIO ESTERNO", command=self.open_selected_cheat).pack(anchor="w")
+        self.refresh_builtin_cheats()
+
+    def builtin_cheats(self):
+        return [
+            ("/gamemode creative", "Attiva la modalità Creativa.", "Java / Bedrock"),
+            ("/gamemode survival", "Attiva la modalità Sopravvivenza.", "Java / Bedrock"),
+            ("/gamerule keepInventory true", "Mantiene l'inventario dopo la sconfitta.", "Java / Bedrock"),
+            ("/time set day", "Imposta il giorno.", "Java / Bedrock"),
+            ("/weather clear", "Mette il cielo sereno.", "Java / Bedrock"),
+            ("/difficulty peaceful", "Imposta la difficoltà Pacifica.", "Java / Bedrock"),
+            ("/effect give @p minecraft:night_vision 99999 0 true", "Applica visione notturna.", "Java"),
+            ("/effect @p night_vision 99999 0 true", "Applica visione notturna.", "Bedrock"),
+            ("/give @p minecraft:diamond 64", "Aggiunge 64 diamanti.", "Java"),
+            ("/give @p diamond 64", "Aggiunge 64 diamanti.", "Bedrock"),
+        ]
+
+    def refresh_builtin_cheats(self):
+        if not hasattr(self, "builtin_cheat_tree"): return
+        for item in self.builtin_cheat_tree.get_children(): self.builtin_cheat_tree.delete(item)
+        query = self.cheat_search.get().casefold().strip()
+        for index, (command, description, support) in enumerate(self.builtin_cheats()):
+            if query and query not in (command + " " + description + " " + support).casefold(): continue
+            self.builtin_cheat_tree.insert("", "end", iid=f"builtin{index}", values=(command, description, support))
+
+    def show_builtin_cheat(self, _event=None):
+        sel = self.builtin_cheat_tree.selection()
+        if not sel: return
+        command, description, support = self.builtin_cheat_tree.item(sel[0], "values")
+        self.cheat_detail.set(f"{description} Compatibilità: {support}. Richiede i comandi abilitati nel mondo single-player.")
+
+    def copy_builtin_cheat(self):
+        sel = self.builtin_cheat_tree.selection()
+        if not sel: return messagebox.showinfo(APP, "Seleziona prima un comando.")
+        command = self.builtin_cheat_tree.item(sel[0], "values")[0]
+        self.clipboard_clear(); self.clipboard_append(command)
+        messagebox.showinfo(APP, "Comando copiato. Incollalo nella chat del tuo mondo single-player.")
+
 
     def _tools_ui(self):
         ttk.Label(self.tools_tab, text="Toolbox universale", font=("Segoe UI", 16, "bold")).pack(anchor="w")
