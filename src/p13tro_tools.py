@@ -117,7 +117,7 @@ class App(tk.Tk):
                   background="#090b16", font=("Segoe UI", 9, "bold")).pack(side="left", padx=18, pady=(10, 0))
         ttk.Label(header, text=f"VERSIONE {VERSION}  •  WINDOWS / LINUX  •  HUB GRATUITO",
                   style="Sub.TLabel").pack(side="right", pady=8)
-        ttk.Label(self, text="◆  GAME LIBRARY     ◆  MOD MANAGER     ◆  TRAINER & CHEAT HUB     ◆  TOOLBOX",
+        ttk.Label(self, text="◆  GAME LIBRARY     ◆  MODS PER GAME     ◆  TRAINER & CHEAT HUB     ◆  TOOLBOX",
                   style="Sub.TLabel").pack(anchor="w", padx=22, pady=(0, 10))
 
         tabs = ttk.Notebook(self)
@@ -479,6 +479,7 @@ class App(tk.Tk):
         self.refresh_mods()
         ttk.Label(cheats_page, text="COMANDI DISPONIBILI PER QUESTO GIOCO", font=("Segoe UI", 14, "bold")).pack(anchor="w")
         ttk.Label(cheats_page, text="I comandi sono consultabili e copiabili; l'app non modifica la memoria del gioco. Utilizzo previsto: single-player/offline.", wraplength=940).pack(anchor="w", pady=(3, 8))
+        self._main_cheat_widgets = (getattr(self, "builtin_cheat_tree", None), getattr(self, "cheat_game", None), getattr(self, "cheat_search", None), getattr(self, "cheat_detail", None))
         self.cheat_game = tk.StringVar(value=self._cheat_profile_for_game(name))
         self.cheat_search = tk.StringVar()
         cheat_row = ttk.Frame(cheats_page); cheat_row.pack(fill="x")
@@ -497,7 +498,9 @@ class App(tk.Tk):
             self.active_game_name = None
             self.game_detail_window = None
             self.mod_tree = None
-            self.builtin_cheat_tree = None
+            if getattr(self, "_main_cheat_widgets", None):
+                self.builtin_cheat_tree, self.cheat_game, self.cheat_search, self.cheat_detail = self._main_cheat_widgets
+                self._main_cheat_widgets = None
             win.destroy()
         win.protocol("WM_DELETE_WINDOW", close_detail)
 
