@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GAME HUB UNLIMITED 1.0.0.0.9 — expanded gaming hub for Windows/Linux."""
+"""GAME HUB UNLIMITED 1.0.0.1.0 — expanded gaming hub for Windows/Linux."""
 from __future__ import annotations
 import json, os, re, shutil, subprocess, sys, webbrowser, zipfile, stat
 from pathlib import Path
@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP = "GAME HUB UNLIMITED"
-VERSION = "1.0.0.0.9"
+VERSION = "1.0.0.1.0"
 DATA = Path.home() / ".game-hub-unlimited"
 MANIFEST = DATA / "mods.json"
 CUSTOM_GAMES = DATA / "custom_games.json"
@@ -129,13 +129,11 @@ class App(tk.Tk):
         self.lua_tab = ttk.Frame(tabs, padding=14)
         self.diagnostics_tab = ttk.Frame(tabs, padding=14)
         tabs.add(self.games_tab, text="  GIOCHI  ")
-        tabs.add(self.mods_tab, text="  MOD MANAGER  ")
         tabs.add(self.cheats_tab, text="  CHEAT HUB  ")
         tabs.add(self.tools_tab, text="  TUTTI I TOOLS  ")
         tabs.add(self.lua_tab, text="  LUA TOOLS  ")
         tabs.add(self.diagnostics_tab, text="  DIAGNOSTICA  ")
         self._games_ui()
-        self._mods_ui()
         self._cheats_ui()
         self._tools_ui()
         self._lua_ui()
@@ -145,8 +143,8 @@ class App(tk.Tk):
         footer.pack(fill="x")
 
     def _games_ui(self):
-        ttk.Label(self.games_tab, text="Libreria giochi Steam", font=("Segoe UI", 16, "bold")).pack(anchor="w")
-        ttk.Label(self.games_tab, text="Rileva le librerie Steam installate e filtra i giochi per nome.").pack(anchor="w", pady=(3, 10))
+        ttk.Label(self.games_tab, text="LIBRERIA GIOCHI", font=("Segoe UI", 16, "bold")).pack(anchor="w")
+        ttk.Label(self.games_tab, text="Seleziona un titolo e apri la sua scheda personale: avvio, mod e cheat specifici. Doppio clic per aprire la scheda.").pack(anchor="w", pady=(3, 10))
         row = ttk.Frame(self.games_tab); row.pack(fill="x", pady=4)
         self.game_search = tk.StringVar()
         ent = ttk.Entry(row, textvariable=self.game_search); ent.pack(side="left", fill="x", expand=True)
@@ -155,10 +153,12 @@ class App(tk.Tk):
         self.game_list = tk.Listbox(self.games_tab, bg="#151d33", fg="#f0edff", selectbackground="#7655ff",
                                     relief="flat", highlightthickness=0, font=("Segoe UI", 11))
         self.game_list.pack(fill="both", expand=True, pady=8)
+        self.game_list.bind("<Double-Button-1>", lambda _e: self.open_game_detail())
         bar = ttk.Frame(self.games_tab); bar.pack(fill="x")
         ttk.Button(bar, text="Apri cartella gioco", command=self.open_game).pack(side="left")
         ttk.Button(bar, text="Copia AppID / cerca su Steam", command=self.search_selected_game).pack(side="left", padx=8)
         ttk.Button(bar, text="AGGIUNGI GIOCO EXE", command=self.add_custom_game).pack(side="left", padx=8)
+        ttk.Button(bar, text="APRI SCHEDA GIOCO", command=self.open_game_detail).pack(side="left", padx=8)
         ttk.Button(bar, text="AVVIA GIOCO", command=self.launch_selected_game).pack(side="left")
         self.game_status = ttk.Label(self.games_tab, text=""); self.game_status.pack(anchor="w", pady=6)
 
@@ -243,8 +243,11 @@ class App(tk.Tk):
         for item in self.builtin_cheat_tree.get_children(): self.builtin_cheat_tree.delete(item)
         query = self.cheat_search.get().casefold().strip()
         selected_game = self.cheat_game.get()
+        if selected_game == "Nessun profilo integrato":
+            self.cheat_detail.set("Non ci sono ancora cheat integrati verificati per questo gioco. Il catalogo non inventa comandi: il supporto va aggiunto titolo per titolo.")
+            return
         for index, (command, description, support) in enumerate(self.builtin_cheats()):
-            if selected_game != "Tutti i giochi" and support != selected_game: continue
+            if selected_game not in ("Tutti i giochi", support): continue
             if query and query not in (command + " " + description + " " + support).casefold(): continue
             self.builtin_cheat_tree.insert("", "end", iid=f"builtin{index}", values=(command, description, support))
 
@@ -409,12 +412,107 @@ class App(tk.Tk):
             if q in name.casefold(): self.game_list.insert("end", name)
 
     def selected_game_name(self):
+        if getattr(self, "active_game_name", None):
+            return self.active_game_name
         sel = self.game_list.curselection()
         return self.game_list.get(sel[0]) if sel else None
 
     def selected_game(self):
         name = self.selected_game_name()
         return self.games.get(name, {}).get("path") if name else None
+
+    def open_game_detail(self):
+        name = self.selected_game_name()
+        if not name:
+            return messagebox.showinfo(APP, "Seleziona prima un gioco.")
+        if getattr(self, "game_detail_window", None) is not None:
+            try:
+                if self.game_detail_window.winfo_exists():
+                    self.game_detail_window.destroy()
+            except tk.TclError:
+                pass
+        self.active_game_name = name
+        win = tk.Toplevel(self)
+        self.game_detail_window = win
+        win.title(f"{APP}  •  {name}")
+        win.geometry("1060x740")
+        win.minsize(820, 580)
+        win.configure(bg="#090b16")
+        header = ttk.Frame(win, padding=(18, 14))
+        header.pack(fill="x")
+        ttk.Label(header, text=name, font=("Segoe UI", 22, "bold")).pack(anchor="w")
+        info = self.games.get(name, {})
+        source = "Steam" if info.get("appid") else "Gioco locale aggiunto"
+        ttk.Label(header, text=f"{source}  •  {info.get('path', '')}", wraplength=980).pack(anchor="w", pady=(4, 8))
+        actions = ttk.Frame(header); actions.pack(anchor="w", pady=4)
+        ttk.Button(actions, text="▶ AVVIA GIOCO", command=self.launch_selected_game).pack(side="left")
+        ttk.Button(actions, text="APRI CARTELLA", command=self.open_game).pack(side="left", padx=8)
+        ttk.Button(actions, text="PAGINA STEAM", command=self.search_selected_game).pack(side="left")
+        pages = ttk.Notebook(win)
+        pages.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+        overview = ttk.Frame(pages, padding=16)
+        mods_page = ttk.Frame(pages, padding=14)
+        cheats_page = ttk.Frame(pages, padding=14)
+        pages.add(overview, text="PANORAMICA")
+        pages.add(mods_page, text="MOD")
+        pages.add(cheats_page, text="CHEAT INTEGRATI")
+        ttk.Label(overview, text="CENTRO DEL GIOCO", font=("Segoe UI", 15, "bold")).pack(anchor="w")
+        ttk.Label(overview, text="Da questa scheda puoi avviare il titolo, trovare mod, importare archivi ZIP, gestire le mod installate e consultare i comandi integrati compatibili.", wraplength=940).pack(anchor="w", pady=8)
+        ttk.Label(overview, text="Le mod disponibili e i cheat dipendono dal gioco e dalla sua versione. Il catalogo online apre le pagine di ricerca ufficiali/community; il download automatico diretto non è ancora disponibile.", wraplength=940).pack(anchor="w", pady=8)
+        ttk.Label(mods_page, text=f"MOD PER {name.upper()}", font=("Segoe UI", 14, "bold")).pack(anchor="w")
+        ttk.Label(mods_page, text="Cerca mod online oppure importa un archivio ZIP scaricato da una fonte affidabile. Le mod installate qui sono filtrate per questo gioco.", wraplength=940).pack(anchor="w", pady=(3, 8))
+        links = ttk.Frame(mods_page); links.pack(fill="x", pady=4)
+        from urllib.parse import quote_plus
+        q = quote_plus(name)
+        ttk.Button(links, text="CERCA MOD SU NEXUS", command=lambda: webbrowser.open("https://www.nexusmods.com/search/?gsearch="+q)).pack(side="left")
+        workshop_url = "https://steamcommunity.com/workshop/browse/?appid="+str(info.get("appid")) if info.get("appid") else "https://steamcommunity.com/workshop/"
+        ttk.Button(links, text="STEAM WORKSHOP", command=lambda: webbrowser.open(workshop_url)).pack(side="left", padx=8)
+        ttk.Button(links, text="IMPORTA MOD ZIP", command=self.install_zip).pack(side="left")
+        self.mod_tree = ttk.Treeview(mods_page, columns=("name", "state", "count"), show="headings", height=12)
+        for col, label, width in [("name","Mod installata",440),("state","Stato",130),("count","File",90)]:
+            self.mod_tree.heading(col, text=label); self.mod_tree.column(col, width=width, anchor="w")
+        self.mod_tree.pack(fill="both", expand=True, pady=8)
+        mod_actions = ttk.Frame(mods_page); mod_actions.pack(fill="x")
+        ttk.Button(mod_actions, text="ACCENDI / SPEGNI", command=self.toggle_mod).pack(side="left")
+        ttk.Button(mod_actions, text="APRI CARTELLA MOD", command=self.open_selected_mod).pack(side="left", padx=8)
+        ttk.Button(mod_actions, text="DISINSTALLA", command=self.uninstall_mod).pack(side="left")
+        self.refresh_mods()
+        ttk.Label(cheats_page, text="COMANDI DISPONIBILI PER QUESTO GIOCO", font=("Segoe UI", 14, "bold")).pack(anchor="w")
+        ttk.Label(cheats_page, text="I comandi sono consultabili e copiabili; l'app non modifica la memoria del gioco. Utilizzo previsto: single-player/offline.", wraplength=940).pack(anchor="w", pady=(3, 8))
+        self.cheat_game = tk.StringVar(value=self._cheat_profile_for_game(name))
+        self.cheat_search = tk.StringVar()
+        cheat_row = ttk.Frame(cheats_page); cheat_row.pack(fill="x")
+        ttk.Entry(cheat_row, textvariable=self.cheat_search).pack(side="left", fill="x", expand=True)
+        self.cheat_search.trace_add("write", lambda *_: self.refresh_builtin_cheats())
+        self.builtin_cheat_tree = ttk.Treeview(cheats_page, columns=("command","description","support"), show="headings")
+        for col, label, width in [("command","Comando",300),("description","Effetto",440),("support","Gioco",170)]:
+            self.builtin_cheat_tree.heading(col, text=label); self.builtin_cheat_tree.column(col, width=width, anchor="w")
+        self.builtin_cheat_tree.pack(fill="both", expand=True, pady=8)
+        self.builtin_cheat_tree.bind("<<TreeviewSelect>>", self.show_builtin_cheat)
+        self.cheat_detail = tk.StringVar(value="Seleziona un comando.")
+        ttk.Label(cheats_page, textvariable=self.cheat_detail, wraplength=940).pack(anchor="w")
+        ttk.Button(cheats_page, text="COPIA COMANDO", command=self.copy_builtin_cheat).pack(anchor="w", pady=6)
+        self.refresh_builtin_cheats()
+        def close_detail():
+            self.active_game_name = None
+            self.game_detail_window = None
+            self.mod_tree = None
+            self.builtin_cheat_tree = None
+            win.destroy()
+        win.protocol("WM_DELETE_WINDOW", close_detail)
+
+    def _cheat_profile_for_game(self, name):
+        key = re.sub(r"[^a-z0-9]+", "", name.casefold())
+        profiles = {
+            "Minecraft Java": ("minecraftjava", "minecraft"),
+            "Minecraft Bedrock": ("minecraftbedrock",),
+            "Skyrim Special Edition": ("skyrimspecialedition", "skyrim"),
+            "Fallout 4": ("fallout4",),
+        }
+        for profile, aliases in profiles.items():
+            if any(alias in key for alias in aliases):
+                return profile
+        return "Nessun profilo integrato"
 
     def search_selected_game(self):
         name = self.selected_game_name()
@@ -439,11 +537,25 @@ class App(tk.Tk):
     def open_game(self): self.open_path(self.selected_game())
 
     def refresh_mods(self):
-        if not hasattr(self, "mod_tree"): return
-        for item in self.mod_tree.get_children(): self.mod_tree.delete(item)
+        if not getattr(self, "mod_tree", None): return
+        try:
+            if not self.mod_tree.winfo_exists(): return
+        except tk.TclError:
+            return
+        for item_id in self.mod_tree.get_children(): self.mod_tree.delete(item_id)
+        active_path = self.selected_game()
         for mid, item in self.mods.items():
+            if active_path and item.get("game_path"):
+                try:
+                    if Path(item.get("game_path")).resolve() != Path(active_path).resolve():
+                        continue
+                except OSError:
+                    continue
+            elif active_path and item.get("game") != Path(active_path).name:
+                continue
             state = "ATTIVA" if item.get("active", True) else "SPENTA"
-            self.mod_tree.insert("", "end", iid=mid, values=(item.get("game","?"), item.get("name",mid), state, len(item.get("files",[]))))
+            values = (item.get("name",mid), state, len(item.get("files",[])))
+            self.mod_tree.insert("", "end", iid=mid, values=values)
 
     def _remove_empty_parents(self, path, stop):
         current = Path(path).parent
