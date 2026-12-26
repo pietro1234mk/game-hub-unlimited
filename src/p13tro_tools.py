@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GAME HUB UNLIMITED 1.0.0.0.5 — Windows/Linux game, mod and tool hub."""
+"""GAME HUB UNLIMITED 1.0.0.0.8 — neon gaming edition for Windows/Linux."""
 from __future__ import annotations
 import json, os, re, shutil, subprocess, sys, webbrowser, zipfile, stat
 from pathlib import Path
@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 APP = "GAME HUB UNLIMITED"
-VERSION = "1.0.0.0.7"
+VERSION = "1.0.0.0.8"
 DATA = Path.home() / ".game-hub-unlimited"
 MANIFEST = DATA / "mods.json"
 MAX_ZIP_BYTES = 500 * 1024 * 1024
@@ -73,9 +73,9 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title(f"{APP}  •  {VERSION}")
-        self.geometry("1120x760")
-        self.minsize(850, 600)
-        self.configure(bg="#10101b")
+        self.geometry("1240x820")
+        self.minsize(900, 640)
+        self.configure(bg="#090b16")
         self.games = {}
         self.mods = load_manifest()
         self.filtered_tools = list(TOOLS)
@@ -89,31 +89,33 @@ class App(tk.Tk):
         s = ttk.Style(self)
         try: s.theme_use("clam")
         except tk.TclError: pass
-        s.configure(".", font=("Segoe UI", 10), background="#171727", foreground="#eeeeff")
-        s.configure("TFrame", background="#171727")
-        s.configure("Header.TFrame", background="#10101b")
-        s.configure("TLabel", background="#171727", foreground="#eeeeff")
-        s.configure("Title.TLabel", background="#10101b", foreground="#ffffff", font=("Segoe UI", 22, "bold"))
-        s.configure("Sub.TLabel", background="#10101b", foreground="#aaa8c7")
-        s.configure("TButton", background="#6338c7", foreground="#ffffff", padding=(12, 8), borderwidth=0)
-        s.map("TButton", background=[("active", "#8057ec"), ("disabled", "#39364a")])
-        s.configure("TNotebook", background="#10101b", borderwidth=0)
-        s.configure("TNotebook.Tab", background="#24243a", foreground="#d8d5f2", padding=(16, 10))
-        s.map("TNotebook.Tab", background=[("selected", "#6338c7")], foreground=[("selected", "#ffffff")])
-        s.configure("Treeview", background="#1c1c30", fieldbackground="#1c1c30", foreground="#eeeeff", rowheight=28)
-        s.configure("Treeview.Heading", background="#30304b", foreground="#ffffff", font=("Segoe UI", 9, "bold"))
-        s.configure("TEntry", fieldbackground="#24243a", foreground="#ffffff")
-        s.configure("TCombobox", fieldbackground="#24243a", foreground="#ffffff")
-        s.configure("TLabelframe", background="#171727", foreground="#c9b8ff")
-        s.configure("TLabelframe.Label", background="#171727", foreground="#c9b8ff")
+        s.configure(".", font=("Segoe UI", 10), background="#111629", foreground="#eeeeff")
+        s.configure("TFrame", background="#111629")
+        s.configure("Header.TFrame", background="#090b16")
+        s.configure("TLabel", background="#111629", foreground="#eeeeff")
+        s.configure("Title.TLabel", background="#090b16", foreground="#ffffff", font=("Segoe UI", 24, "bold"))
+        s.configure("Sub.TLabel", background="#090b16", foreground="#9aa8c9")
+        s.configure("TButton", background="#7655ff", foreground="#ffffff", padding=(12, 8), borderwidth=0)
+        s.map("TButton", background=[("active", "#987cff"), ("disabled", "#343b52")])
+        s.configure("TNotebook", background="#090b16", borderwidth=0)
+        s.configure("TNotebook.Tab", background="#202943", foreground="#dce6ff", padding=(16, 10))
+        s.map("TNotebook.Tab", background=[("selected", "#7655ff")], foreground=[("selected", "#ffffff")])
+        s.configure("Treeview", background="#151d33", fieldbackground="#151d33", foreground="#eeeeff", rowheight=28)
+        s.configure("Treeview.Heading", background="#293654", foreground="#ffffff", font=("Segoe UI", 9, "bold"))
+        s.configure("TEntry", fieldbackground="#202943", foreground="#ffffff")
+        s.configure("TCombobox", fieldbackground="#202943", foreground="#ffffff")
+        s.configure("TLabelframe", background="#111629", foreground="#8deaff")
+        s.configure("TLabelframe.Label", background="#111629", foreground="#8deaff")
 
     def _ui(self):
         header = ttk.Frame(self, style="Header.TFrame", padding=(20, 18))
         header.pack(fill="x")
-        ttk.Label(header, text="GAME HUB UNLIMITED", style="Title.TLabel").pack(side="left")
+        ttk.Label(header, text="⚡ GAME HUB UNLIMITED", style="Title.TLabel").pack(side="left")
+        ttk.Label(header, text="NEON GAMING EDITION", foreground="#8deaff",
+                  background="#090b16", font=("Segoe UI", 9, "bold")).pack(side="left", padx=18, pady=(10, 0))
         ttk.Label(header, text=f"VERSIONE {VERSION}  •  WINDOWS / LINUX  •  HUB GRATUITO",
                   style="Sub.TLabel").pack(side="right", pady=8)
-        ttk.Label(self, text="CHEAT HUB  •  MOD MANAGER  •  GAME LIBRARY  •  TOOLBOX",
+        ttk.Label(self, text="◆  GAME LIBRARY     ◆  MOD MANAGER     ◆  TRAINER & CHEAT HUB     ◆  TOOLBOX",
                   style="Sub.TLabel").pack(anchor="w", padx=22, pady=(0, 10))
 
         tabs = ttk.Notebook(self)
@@ -145,7 +147,7 @@ class App(tk.Tk):
         ent = ttk.Entry(row, textvariable=self.game_search); ent.pack(side="left", fill="x", expand=True)
         ent.bind("<KeyRelease>", lambda _e: self.filter_games())
         ttk.Button(row, text="Rileva giochi", command=self.scan_games).pack(side="left", padx=8)
-        self.game_list = tk.Listbox(self.games_tab, bg="#1c1c30", fg="#f0edff", selectbackground="#6338c7",
+        self.game_list = tk.Listbox(self.games_tab, bg="#151d33", fg="#f0edff", selectbackground="#7655ff",
                                     relief="flat", highlightthickness=0, font=("Segoe UI", 11))
         self.game_list.pack(fill="both", expand=True, pady=8)
         bar = ttk.Frame(self.games_tab); bar.pack(fill="x")
@@ -155,7 +157,7 @@ class App(tk.Tk):
 
     def _mods_ui(self):
         ttk.Label(self.mods_tab, text="Gestore mod", font=("Segoe UI", 16, "bold")).pack(anchor="w")
-        ttk.Label(self.mods_tab, text="Importa ZIP nel gioco selezionato. Backup interno per ACCENDI/SPEGNI; i file esistenti non vengono sovrascritti.",
+        ttk.Label(self.mods_tab, text="Installa mod ZIP nel gioco selezionato. I file originali vengono salvati in backup prima della sostituzione.",
                   wraplength=950).pack(anchor="w", pady=(3, 10))
         self.mod_tree = ttk.Treeview(self.mods_tab, columns=("game", "name", "state", "count"), show="headings")
         for col, label, width in [("game","Gioco",250),("name","Mod",360),("state","Stato",120),("count","File",80)]:
@@ -256,7 +258,7 @@ class App(tk.Tk):
         ttk.Label(self.lua_tab, text="Libreria Lua", font=("Segoe UI", 16, "bold")).pack(anchor="w")
         ttk.Label(self.lua_tab, text="Importa e conserva script .lua. Gli script non vengono eseguiti automaticamente.",
                   ).pack(anchor="w", pady=(3, 10))
-        self.lua_list = tk.Listbox(self.lua_tab, bg="#1c1c30", fg="#f0edff", selectbackground="#6338c7",
+        self.lua_list = tk.Listbox(self.lua_tab, bg="#151d33", fg="#f0edff", selectbackground="#7655ff",
                                    relief="flat", highlightthickness=0, font=("Segoe UI", 11))
         self.lua_list.pack(fill="both", expand=True, pady=8)
         ttk.Button(self.lua_tab, text="IMPORTA SCRIPT LUA", command=self.import_lua).pack(anchor="w")
