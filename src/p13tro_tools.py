@@ -398,6 +398,8 @@ class App(tk.Tk):
         self.filter_games()
         self.game_status.config(text=f"Trovati {len(self.games)} giochi (Steam + libreria locale)." if self.games else
                                 "Nessun gioco trovato. Installa Steam o aggiungi un eseguibile con AGGIUNGI GIOCO EXE.")
+        if hasattr(self, "diagnostics_text"):
+            self.run_diagnostics()
 
     def filter_games(self):
         if not hasattr(self, "game_list"): return
